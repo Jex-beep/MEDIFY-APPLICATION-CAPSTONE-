@@ -6,6 +6,8 @@ import type { DayDoses, DoseView, Result } from '@/data/types';
 import { formatTime } from '@/lib/format';
 
 const REFRESH_MS = 30_000;
+/** Refresh just after a boundary, so the server-decided state has already changed. */
+const BOUNDARY_SLACK_MS = 250;
 const LOAD_ERROR = 'We could not load today’s doses. Check your connection and try again.';
 
 export type TodayStatus = 'loading' | 'error' | 'ready';
@@ -23,6 +25,15 @@ export interface UseTodayResult extends LoadState {
   skip(id: string): Promise<Result<DoseView>>;
   withdraw(id: string): Promise<Result<DoseView>>;
   retry(): void;
+}
+
+/** The earliest future time at which a dose's state or late-confirm option changes (D14). */
+export function nextBoundary(doses: readonly DoseView[], now: Date): Date | null {
+  const times = doses
+    .flatMap((d) => [d.lateOpensAt, d.guardEndsAt, d.opensAt])
+    .filter((t): t is Date => t !== undefined && t.getTime() > now.getTime())
+    .map((t) => t.getTime());
+  return times.length > 0 ? new Date(Math.min(...times)) : null;
 }
 
 function doseName(view: DoseView): string {
@@ -43,10 +54,20 @@ export function useToday(): UseTodayResult {
 
   useEffect(() => {
     let isStale = false;
+    let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleBoundary = (day: DayDoses) => {
+      clearTimeout(boundaryTimer);
+      const now = clock.now();
+      const next = nextBoundary(day.doses, now);
+      if (!next) return;
+      boundaryTimer = setTimeout(load, next.getTime() - now.getTime() + BOUNDARY_SLACK_MS);
+    };
     const load = async () => {
       try {
         const day = await doses.getDay(clock.now());
-        if (!isStale) setState({ status: 'ready', day, now: clock.now(), errorMessage: null });
+        if (isStale) return;
+        setState({ status: 'ready', day, now: clock.now(), errorMessage: null });
+        scheduleBoundary(day);
       } catch {
         if (!isStale) {
           setState((prev) => ({ ...prev, status: 'error', errorMessage: LOAD_ERROR }));
@@ -60,6 +81,7 @@ export function useToday(): UseTodayResult {
       isStale = true;
       unsubscribe();
       clearInterval(timer);
+      clearTimeout(boundaryTimer);
     };
   }, [doses, clock, attempt]);
 

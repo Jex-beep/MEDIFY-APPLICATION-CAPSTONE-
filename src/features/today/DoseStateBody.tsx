@@ -9,7 +9,13 @@ import { formatTime } from '@/lib/format';
 import { palette, spacing, type ColorName } from '@/theme';
 
 import type { DoseActions } from './dose-actions';
-import { actionLabel, canConfirmLate, lateLabel, undoAvailability } from './dose-copy';
+import {
+  actionLabel,
+  canConfirmLate,
+  lateLabel,
+  lateWaitText,
+  undoAvailability,
+} from './dose-copy';
 
 type DoseStateBodyProps = {
   dose: DoseView;
@@ -72,6 +78,7 @@ function DueButtons({ dose, actions }: DoseStateBodyProps) {
 /** The body of a detailed dose card for each of the states in D2 (mockup 175). */
 export function DoseStateBody({ dose, actions }: DoseStateBodyProps) {
   const logged = dose.loggedAt ? formatTime(dose.loggedAt) : '';
+  const wait = lateWaitText(dose, actions.now);
   switch (dose.state) {
     case 'notYetOpen':
       return <AppText tone="textMuted">You can confirm this from {formatTime(dose.opensAt)}.</AppText>;
@@ -124,6 +131,7 @@ export function DoseStateBody({ dose, actions }: DoseStateBodyProps) {
               Your companion was told at {formatTime(dose.companionNotifiedAt)}.
             </AppText>
           )}
+          {wait && <AppText tone="textMuted">{wait}</AppText>}
           {canConfirmLate(dose, actions.now) && (
             <Button
               variant="secondary"

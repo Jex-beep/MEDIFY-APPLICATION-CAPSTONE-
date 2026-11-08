@@ -1,52 +1,29 @@
-import type { DoseSchedule, Medication } from '../types';
-
-import { createScenarioClock, type ScenarioClock } from './mock-clock';
+import { createScenarioClock } from './mock-clock';
 import { MockDoseRepository } from './mock-dose-repository';
+import { MockStore } from './mock-store';
 import { buildScenario, isScenarioName, type ScenarioData } from './scenarios';
+import { at, DAY, fakeClock, fixed, KEY, medicine } from './test-helpers';
 
-const DAY = new Date(2026, 8, 16);
-const at = (h: number, m = 0) => new Date(2026, 8, 16, h, m);
-const KEY = '2026-09-16';
-
-function fakeClock(): ScenarioClock & { set(d: Date): void } {
-  let current = at(0);
-  return {
-    now: () => current,
-    reset: (d: Date) => {
-      current = d;
-    },
-    set: (d: Date) => {
-      current = d;
-    },
-  };
+/** Metformin "a" (high) with doses at the given times, and Losartan "b" at 07:00. */
+function medicines(aTimes: readonly string[] = ['07:00', '08:00']) {
+  const medA = medicine({
+    id: 'a',
+    name: 'Metformin',
+    regimen: { type: 'daily', slots: aTimes.map((t, i) => fixed(`a${i + 1}`, t)) },
+  });
+  const medB = medicine({
+    id: 'b',
+    name: 'Losartan',
+    regimen: { type: 'daily', slots: [fixed('b1', '07:00')] },
+  });
+  return [medA, medB];
 }
-
-const medA: Medication = {
-  id: 'a',
-  accountId: 'acc',
-  name: 'Metformin',
-  dosage: '500 mg',
-  form: 'tablet',
-  regimenType: 'daily',
-  priority: 'high',
-  mealRelation: 'beforeMeal',
-  isAsNeeded: false,
-  isActive: true,
-};
-const medB: Medication = { ...medA, id: 'b', name: 'Losartan' };
-
-const sched = (id: string, medicationId: string, time: string): DoseSchedule => ({
-  id,
-  medicationId,
-  timing: { kind: 'fixed', time },
-});
 
 function data(overrides: Partial<ScenarioData> = {}): ScenarioData {
   return {
     baseTime: at(7, 10),
     profile: { id: 'p', displayName: 'Rosa' },
-    medications: [medA, medB],
-    schedules: [sched('a1', 'a', '07:00'), sched('a2', 'a', '08:00'), sched('b1', 'b', '07:00')],
+    medicines: medicines(),
     events: [],
     ...overrides,
   };
@@ -54,8 +31,9 @@ function data(overrides: Partial<ScenarioData> = {}): ScenarioData {
 
 function setup(overrides: Partial<ScenarioData> = {}) {
   const clock = fakeClock();
-  const repo = new MockDoseRepository(clock, data(overrides));
-  return { clock, repo };
+  const store = new MockStore(data(overrides));
+  const repo = new MockDoseRepository(clock, store);
+  return { clock, repo, store };
 }
 
 describe('MockDoseRepository confirm', () => {
@@ -85,9 +63,7 @@ describe('MockDoseRepository confirm', () => {
   });
 
   it('starts a two-hour guard from a late confirmation of an early dose', async () => {
-    const { clock, repo } = setup({
-      schedules: [sched('a1', 'a', '07:00'), sched('a2', 'a', '12:00')],
-    });
+    const { clock, repo } = setup({ medicines: medicines(['07:00', '12:00']) });
     // 07:00 dose confirmed late at 11:50; next dose 12:00 → length min(2 h, 2.5 h) = 2 h.
     clock.set(at(11, 50));
     const late = await repo.confirm(`a1@${KEY}`, { late: true });
@@ -139,13 +115,24 @@ describe('MockDoseRepository confirm', () => {
   });
 
   it('rejects a late confirmation while the same medicine is guarded', async () => {
-    const { clock, repo } = setup({
-      schedules: [sched('a1', 'a', '07:00'), sched('a2', 'a', '12:00')],
-    });
+    const { clock, repo } = setup({ medicines: medicines(['07:00', '12:00']) });
     clock.set(at(11, 0));
     await repo.confirm(`a2@${KEY}`, { late: false });
     clock.set(at(11, 10));
     // a1 is still inside its late window (until 12:00) but a2 started a guard at 11:00.
+    const result = await repo.confirm(`a1@${KEY}`, { late: true });
+    expect(!result.ok && result.error.code).toBe('GUARD_ACTIVE');
+  });
+
+  it('shows when a late confirmation opens while the same medicine is guarded', async () => {
+    const { clock, repo } = setup({ medicines: medicines(['07:00', '12:00']) });
+    clock.set(at(11, 0));
+    await repo.confirm(`a2@${KEY}`, { late: false });
+    clock.set(at(11, 10));
+    const view = (await repo.getDay(DAY)).doses.find((d) => d.id === `a1@${KEY}`);
+    expect(view?.state).toBe('notConfirmed');
+    // Guard: min(2 h, (24:00 - 12:00) / 2) from 11:00 = 13:00, after the 12:00 late deadline.
+    expect(view?.lateOpensAt).toEqual(at(13));
     const result = await repo.confirm(`a1@${KEY}`, { late: true });
     expect(!result.ok && result.error.code).toBe('GUARD_ACTIVE');
   });
@@ -236,7 +223,7 @@ describe('MockDoseRepository subscriptions and scenarios', () => {
 
   it('loads the morning scenario with counters 8 / 2 / 0', async () => {
     const clock = createScenarioClock(new Date());
-    const repo = new MockDoseRepository(clock, 'morning');
+    const repo = MockDoseRepository.forScenario(clock, 'morning');
     const day = await repo.getDay(clock.now());
     const states = day.doses.map((d) => d.state);
     expect(day.profile.displayName).toBe('Rosa');
@@ -248,7 +235,7 @@ describe('MockDoseRepository subscriptions and scenarios', () => {
 
   it('loads the evening scenario with the expected states', async () => {
     const clock = createScenarioClock(new Date());
-    const repo = new MockDoseRepository(clock, 'morning');
+    const repo = MockDoseRepository.forScenario(clock, 'morning');
     const listener = jest.fn();
     repo.subscribe(listener);
     repo.loadScenario('evening');
@@ -265,7 +252,7 @@ describe('MockDoseRepository subscriptions and scenarios', () => {
 
   it('loads the empty scenario', async () => {
     const clock = createScenarioClock(new Date());
-    const repo = new MockDoseRepository(clock, 'empty');
+    const repo = MockDoseRepository.forScenario(clock, 'empty');
     expect((await repo.getDay(clock.now())).doses).toEqual([]);
   });
 });

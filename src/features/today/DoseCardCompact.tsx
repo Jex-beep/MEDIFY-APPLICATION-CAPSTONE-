@@ -10,7 +10,14 @@ import { palette, radii, spacing } from '@/theme';
 import { useMotion } from '@/theme/motion';
 
 import type { DoseActions } from './dose-actions';
-import { actionLabel, canConfirmLate, compactChip, lateLabel, strength } from './dose-copy';
+import {
+  actionLabel,
+  canConfirmLate,
+  compactChip,
+  lateLabel,
+  lateWaitText,
+  strength,
+} from './dose-copy';
 
 type DoseCardCompactProps = {
   dose: DoseView;
@@ -51,6 +58,8 @@ function CompactActions({ dose, actions }: DoseCardCompactProps) {
       />
     );
   }
+  const wait = lateWaitText(dose, actions.now);
+  if (wait) return <AppText tone="textMuted">{wait}</AppText>;
   if (dose.state === 'loggedRecently') {
     const logged = dose.loggedAt ? formatTime(dose.loggedAt) : '';
     return (

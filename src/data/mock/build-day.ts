@@ -6,11 +6,16 @@ import {
   scheduledAtFor,
   type PreviousConfirmation,
 } from '@/domain/dose-rules';
+import { filterDosesForDay, generateDay } from '@/domain/regimen';
 import { toDayKey } from '@/lib/format';
 
-import type { DoseEvent, DoseSchedule, DoseView, Medication } from '../types';
+import type { DoseEvent, DoseSchedule, DoseView, Medicine } from '../types';
 
-import type { ScenarioData } from './scenarios';
+/** The part of the store that decides a day's doses. */
+export interface DayData {
+  medicines: readonly Medicine[];
+  events: readonly DoseEvent[];
+}
 
 export function doseIdFor(scheduleId: string, day: Date): string {
   return `${scheduleId}@${toDayKey(day)}`;
@@ -25,6 +30,7 @@ interface ScheduledDose {
   schedule: DoseSchedule;
   scheduledAt: Date;
   event?: DoseEvent;
+  hasEvent: boolean;
   /** A confirmation was undone and nothing stands now (FR-21a). */
   hasWithdrawnConfirmation: boolean;
 }
@@ -35,18 +41,22 @@ function eventsFor(events: readonly DoseEvent[], scheduleId: string, dayKey: str
   );
 }
 
-/** One medicine's doses on `day`, in time order, each with its effective event. */
-function scheduledDosesFor(data: ScenarioData, medicationId: string, day: Date): ScheduledDose[] {
+/** Every generated dose of one medicine's schedules on `day`, in time order, with its event. */
+function scheduledDoses(
+  schedules: readonly DoseSchedule[],
+  events: readonly DoseEvent[],
+  day: Date,
+): ScheduledDose[] {
   const dayKey = toDayKey(day);
-  return data.schedules
-    .filter((s) => s.medicationId === medicationId)
+  return schedules
     .map((schedule) => {
-      const raw = eventsFor(data.events, schedule.id, dayKey);
+      const raw = eventsFor(events, schedule.id, dayKey);
       const event = effectiveEvent(raw);
       return {
         schedule,
         scheduledAt: scheduledAtFor(schedule, day),
         event,
+        hasEvent: event !== undefined,
         hasWithdrawnConfirmation: !event && raw.some((e) => e.status === 'withdrawn'),
       };
     })
@@ -84,14 +94,17 @@ function previousConfirmation(
   return { loggedAt, guardEndsAt: new Date(loggedAt.getTime() + length) };
 }
 
-function viewsForMedication(
-  medication: Medication,
-  data: ScenarioData,
-  day: Date,
-  now: Date,
-): DoseView[] {
-  const doses = scheduledDosesFor(data, medication.id, day);
-  return doses.map(({ schedule, scheduledAt, event, hasWithdrawnConfirmation }) => {
+/**
+ * One medicine's doses shown on `day` (D3). Guard length and late deadline use every
+ * generated dose, so the rules follow the schedule even where a dose is hidden.
+ */
+function viewsForMedicine(medicine: Medicine, data: DayData, day: Date, now: Date): DoseView[] {
+  const generated = generateDay(medicine, day);
+  if (!generated) return [];
+  const { medication } = generated;
+  const doses = scheduledDoses(generated.schedules, data.events, day);
+  const shown = filterDosesForDay(medicine, generated, day, doses);
+  return shown.map(({ schedule, scheduledAt, event, hasWithdrawnConfirmation }) => {
     const derived = deriveState({
       schedule,
       medication,
@@ -116,18 +129,26 @@ function viewsForMedication(
 
 /** The same medicine's guard that is still running at `now` for another dose, if any. */
 export function activeGuard(
-  data: ScenarioData,
+  data: DayData,
   view: DoseView,
   now: Date,
 ): PreviousConfirmation | undefined {
-  const doses = scheduledDosesFor(data, view.medication.id, view.scheduledAt);
+  const medicine = data.medicines.find((m) => m.id === view.medication.id);
+  const generated = medicine ? generateDay(medicine, view.scheduledAt) : null;
+  if (!generated) return undefined;
+  const doses = scheduledDoses(generated.schedules, data.events, view.scheduledAt);
   const guard = previousConfirmation(doses, view.schedule.id, now);
   return guard && now.getTime() < guard.guardEndsAt.getTime() ? guard : undefined;
 }
 
-/** Builds every scheduled dose of `day` with its server-decided state. */
-export function buildDayViews(data: ScenarioData, day: Date, now: Date): DoseView[] {
-  return data.medications
-    .filter((m) => m.isActive && !m.isAsNeeded)
-    .flatMap((m) => viewsForMedication(m, data, day, now));
+/** The medicine a dose id belongs to on its day, whether or not the dose is shown. */
+export function medicineForDose(data: DayData, scheduleId: string, day: Date): Medicine | undefined {
+  return data.medicines.find((m) =>
+    generateDay(m, day)?.schedules.some((s) => s.id === scheduleId),
+  );
+}
+
+/** Builds every dose shown on `day` with its server-decided state. */
+export function buildDayViews(data: DayData, day: Date, now: Date): DoseView[] {
+  return data.medicines.flatMap((m) => viewsForMedicine(m, data, day, now));
 }

@@ -16,7 +16,7 @@ export function EmptyToday() {
         Once you add a medicine and the times you take it, this screen shows each dose and whether
         you have taken it.
       </AppText>
-      <Button label="Add a medicine" onPress={() => router.push('/medicines')} />
+      <Button label="Add a medicine" onPress={() => router.push('/medicines/new')} />
     </View>
   );
 }

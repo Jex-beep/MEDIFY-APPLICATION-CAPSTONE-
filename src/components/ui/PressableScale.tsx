@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
   type LayoutChangeEvent,
   type PressableProps,
   type StyleProp,
+  type HostInstance,
   type ViewStyle,
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -23,6 +24,8 @@ export type PressableScaleProps = Omit<PressableProps, 'style' | 'children'> & {
   /** Extra style while pressed (e.g. a darker fill); also the only feedback with reduced motion. */
   pressedStyle?: StyleProp<ViewStyle>;
   children?: ReactNode;
+  /** Host ref, e.g. to move focus here after a validation error. */
+  hostRef?: Ref<HostInstance>;
 };
 
 /**
@@ -39,6 +42,7 @@ export function PressableScale({
   onFocus,
   onBlur,
   onLayout,
+  hostRef,
   ...rest
 }: PressableScaleProps) {
   const motion = useMotion();
@@ -58,6 +62,7 @@ export function PressableScale({
   return (
     <AnimatedPressable
       {...rest}
+      ref={hostRef}
       hitSlop={hitSlop ?? autoHitSlop}
       onLayout={(event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;

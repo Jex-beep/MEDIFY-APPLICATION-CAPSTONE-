@@ -1,4 +1,5 @@
 import { startOfDay } from '@/domain/dose-rules';
+import { fromDayKey, isValidDayKey } from '@/lib/dates';
 import { formatTime } from '@/lib/format';
 
 import type { DoseRepository } from '../repository';
@@ -11,9 +12,13 @@ import type {
   Result,
 } from '../types';
 
-import { activeGuard, buildDayViews, parseDoseId } from './build-day';
+import { activeGuard, buildDayViews, medicineForDose, parseDoseId } from './build-day';
 import type { ScenarioClock } from './mock-clock';
-import { buildScenario, type ScenarioData, type ScenarioName } from './scenarios';
+import { MockStore } from './mock-store';
+import { buildScenario, type ScenarioName } from './scenarios';
+
+const STOPPED_MESSAGE =
+  'This medicine has been stopped, so this dose can no longer be recorded.';
 
 function fail(code: DoseErrorCode, message: string): Result<DoseView> {
   return { ok: false, error: { code, message } };
@@ -29,21 +34,26 @@ function alreadyLogged(view: DoseView): Result<DoseView> {
 
 /**
  * In-memory stand-in for the server. It decides each dose's state and enforces
- * duplicate-dose protection (D6). Events are append-only; the array is replaced on each write.
+ * duplicate-dose protection (D6). Events are append-only; the store is replaced on each write.
+ * Shares its `MockStore` with the medicine repository.
  */
 export class MockDoseRepository implements DoseRepository {
-  private data: ScenarioData;
-  private listeners: ReadonlySet<() => void> = new Set();
   private eventSeq = 0;
   private scenarioName: ScenarioName | null;
   private readonly clock: ScenarioClock;
+  private readonly store: MockStore;
 
-  constructor(clock: ScenarioClock, initial: ScenarioName | ScenarioData) {
+  constructor(clock: ScenarioClock, store: MockStore, scenarioName: ScenarioName | null = null) {
     this.clock = clock;
-    const isNamed = typeof initial === 'string';
-    this.scenarioName = isNamed ? initial : null;
-    this.data = isNamed ? buildScenario(initial, startOfDay(new Date())) : initial;
-    this.clock.reset(this.data.baseTime);
+    this.store = store;
+    this.scenarioName = scenarioName;
+    this.clock.reset(store.get().baseTime);
+  }
+
+  /** A repository with its own store, loaded with a named scenario. */
+  static forScenario(clock: ScenarioClock, name: ScenarioName): MockDoseRepository {
+    const store = new MockStore(buildScenario(name, startOfDay(new Date())));
+    return new MockDoseRepository(clock, store, name);
   }
 
   /** Name of the loaded scenario, or null for custom test data. */
@@ -54,23 +64,24 @@ export class MockDoseRepository implements DoseRepository {
   /** Switches to another scenario and restarts the clock at its base time. */
   loadScenario(name: ScenarioName): void {
     this.scenarioName = name;
-    this.data = buildScenario(name, startOfDay(new Date()));
-    this.clock.reset(this.data.baseTime);
-    this.notify();
+    const data = buildScenario(name, startOfDay(new Date()));
+    this.clock.reset(data.baseTime);
+    this.store.replace(data);
   }
 
   /** Read-only view of the event log, for tests and debugging. */
   getEvents(): readonly DoseEvent[] {
-    return this.data.events;
+    return this.store.get().events;
   }
 
   async getDay(date: Date): Promise<DayDoses> {
     await Promise.resolve();
     const day = startOfDay(date);
+    const data = this.store.get();
     return {
       date: day,
-      profile: this.data.profile,
-      doses: buildDayViews(this.data, day, this.clock.now()),
+      profile: data.profile,
+      doses: buildDayViews(data, day, this.clock.now()),
     };
   }
 
@@ -78,7 +89,7 @@ export class MockDoseRepository implements DoseRepository {
     await Promise.resolve();
     const now = this.clock.now();
     const view = this.findView(doseId, now);
-    if (!view) return this.notFound();
+    if (!view || !view.medication.isActive) return this.notFound(doseId);
 
     switch (view.state) {
       case 'due':
@@ -112,7 +123,7 @@ export class MockDoseRepository implements DoseRepository {
     await Promise.resolve();
     const now = this.clock.now();
     const view = this.findView(doseId, now);
-    if (!view) return this.notFound();
+    if (!view || !view.medication.isActive) return this.notFound(doseId);
 
     switch (view.state) {
       case 'due':
@@ -137,7 +148,7 @@ export class MockDoseRepository implements DoseRepository {
     await Promise.resolve();
     const now = this.clock.now();
     const view = this.findView(doseId, now);
-    if (!view) return this.notFound();
+    if (!view || !view.medication.isActive) return this.notFound(doseId);
     if (view.state !== 'loggedRecently') {
       return fail(
         'UNDO_EXPIRED',
@@ -148,21 +159,18 @@ export class MockDoseRepository implements DoseRepository {
   }
 
   subscribe(listener: () => void): () => void {
-    this.listeners = new Set([...this.listeners, listener]);
-    return () => {
-      this.listeners = new Set([...this.listeners].filter((l) => l !== listener));
-    };
+    return this.store.subscribe(listener);
   }
 
   private findView(doseId: string, now: Date): DoseView | undefined {
     const parsed = parseDoseId(doseId);
-    if (!parsed) return undefined;
-    const [y, m, d] = parsed.dayKey.split('-').map(Number);
-    return buildDayViews(this.data, new Date(y, m - 1, d), now).find((v) => v.id === doseId);
+    if (!parsed || !isValidDayKey(parsed.dayKey)) return undefined;
+    const day = fromDayKey(parsed.dayKey);
+    return buildDayViews(this.store.get(), day, now).find((v) => v.id === doseId);
   }
 
   private guardError(view: DoseView, now: Date): Result<DoseView> | null {
-    const guard = activeGuard(this.data, view, now);
+    const guard = activeGuard(this.store.get(), view, now);
     if (!guard) return null;
     return fail(
       'GUARD_ACTIVE',
@@ -180,17 +188,19 @@ export class MockDoseRepository implements DoseRepository {
       status,
       recordedAt: now.toISOString(),
     };
-    this.data = { ...this.data, events: [...this.data.events, event] };
+    this.store.update((data) => ({ ...data, events: [...data.events, event] }));
     const updated = this.findView(view.id, now);
-    this.notify();
-    return updated ? { ok: true, data: updated } : this.notFound();
+    return updated ? { ok: true, data: updated } : this.notFound(view.id);
   }
 
-  private notFound(): Result<DoseView> {
+  /** NOT_FOUND, with its own message when the dose belongs to a stopped medicine (D5). */
+  private notFound(doseId: string): Result<DoseView> {
+    const parsed = parseDoseId(doseId);
+    const medicine =
+      parsed && isValidDayKey(parsed.dayKey)
+        ? medicineForDose(this.store.get(), parsed.scheduleId, fromDayKey(parsed.dayKey))
+        : undefined;
+    if (medicine?.stoppedAt) return fail('NOT_FOUND', STOPPED_MESSAGE);
     return fail('NOT_FOUND', 'We could not find this dose. Please refresh and try again.');
-  }
-
-  private notify(): void {
-    this.listeners.forEach((listener) => listener());
   }
 }

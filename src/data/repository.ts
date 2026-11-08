@@ -1,4 +1,12 @@
-import type { DayDoses, DoseView, Result } from './types';
+import type {
+  DayDoses,
+  DoseView,
+  Medicine,
+  MedicineErrorCode,
+  MedicineInput,
+  Result,
+  SaveOutcome,
+} from './types';
 
 export interface Clock {
   now(): Date;
@@ -16,7 +24,25 @@ export interface DoseRepository {
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * Data access for medicines (D6). The implementation plays the server: it re-validates every
+ * write and decides when a changed regimen starts (D4).
+ */
+export interface MedicineRepository {
+  /** Active medicines by name, then stopped medicines by name. */
+  list(): Promise<Medicine[]>;
+  get(id: string): Promise<Medicine | null>;
+  create(input: MedicineInput): Promise<Result<SaveOutcome, MedicineErrorCode>>;
+  update(id: string, input: MedicineInput): Promise<Result<SaveOutcome, MedicineErrorCode>>;
+  stop(id: string): Promise<Result<Medicine, MedicineErrorCode>>;
+  start(id: string): Promise<Result<Medicine, MedicineErrorCode>>;
+  /** Whether saving this edit now would start the new times tomorrow (D4). */
+  previewUpdate(id: string, input: MedicineInput): Promise<{ changesStartTomorrow: boolean }>;
+  subscribe(listener: () => void): () => void;
+}
+
 export interface Repositories {
   doses: DoseRepository;
+  medicines: MedicineRepository;
   clock: Clock;
 }

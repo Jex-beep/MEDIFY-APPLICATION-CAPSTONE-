@@ -31,9 +31,14 @@ export function fullName(dose: DoseView): string {
   return `${dose.medication.name} ${strength(dose)}`;
 }
 
-/** "2 mg tablet" (number and unit never split across lines) */
+/**
+ * "2 mg tablet" (number and unit never split across lines). The form is lowercased, as on the
+ * Medicines list, because the add form keeps it as typed ("Tablet").
+ */
 export function strength(dose: DoseView): string {
-  return `${keepUnitTogether(dose.medication.dosage)} ${dose.medication.form}`;
+  const dosage = keepUnitTogether(dose.medication.dosage);
+  const form = dose.medication.form.trim().toLowerCase();
+  return form ? `${dosage} ${form}` : dosage;
 }
 
 /** "2 mg tablet, before a meal" */
@@ -67,12 +72,33 @@ export function undoAvailability(dose: DoseView): string {
     : `Available until ${formatTime(dose.guardEndsAt)}.`;
 }
 
+function isLateWaiting(dose: DoseView, now: Date): boolean {
+  return dose.lateOpensAt !== undefined && now.getTime() < dose.lateOpensAt.getTime();
+}
+
+/**
+ * "I took this late" is offered before the late deadline, once any guard on the same medicine
+ * has ended (D14), and only while the medicine is still taken (a stopped one cannot record).
+ */
 export function canConfirmLate(dose: DoseView, now: Date): boolean {
   return (
     dose.state === 'notConfirmed' &&
+    dose.medication.isActive &&
     dose.lateDeadline !== undefined &&
-    now.getTime() < dose.lateDeadline.getTime()
+    now.getTime() < dose.lateDeadline.getTime() &&
+    !isLateWaiting(dose, now)
   );
+}
+
+/**
+ * "You can confirm this from 1:00 pm." while a guard holds back a late confirmation that will
+ * still be possible afterwards; null otherwise (including a guard that outlasts the deadline).
+ */
+export function lateWaitText(dose: DoseView, now: Date): string | null {
+  if (dose.state !== 'notConfirmed' || !dose.medication.isActive) return null;
+  if (!dose.lateOpensAt || !dose.lateDeadline || !isLateWaiting(dose, now)) return null;
+  if (dose.lateOpensAt.getTime() >= dose.lateDeadline.getTime()) return null;
+  return `You can confirm this from ${formatTime(dose.lateOpensAt)}.`;
 }
 
 /** Status chip for compact cards (148, 171). */

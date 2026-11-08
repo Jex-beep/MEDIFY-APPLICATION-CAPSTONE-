@@ -27,13 +27,31 @@ export type Motion = {
   fadeOut: typeof fadeOut | undefined;
   dialogIn: typeof dialogIn | undefined;
   layout: typeof layoutTransition | undefined;
+  listEnter: typeof fadeIn | undefined;
+  listExit: typeof fadeOut | undefined;
 };
 
 /** Shared entering/layout animations; all undefined when the user asks for reduced motion. */
 export function useMotion(): Motion {
   const reduce = useReducedMotion();
   if (reduce) {
-    return { reduce, fadeIn: undefined, fadeOut: undefined, dialogIn: undefined, layout: undefined };
+    return {
+      reduce,
+      fadeIn: undefined,
+      fadeOut: undefined,
+      dialogIn: undefined,
+      layout: undefined,
+      listEnter: undefined,
+      listExit: undefined,
+    };
   }
-  return { reduce, fadeIn, fadeOut, dialogIn, layout: layoutTransition };
+  return {
+    reduce,
+    fadeIn,
+    fadeOut,
+    dialogIn,
+    layout: layoutTransition,
+    listEnter: fadeIn,
+    listExit: fadeOut,
+  };
 }

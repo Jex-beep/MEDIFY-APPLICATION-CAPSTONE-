@@ -259,3 +259,27 @@ describe('deriveState', () => {
     expect(result.state).toBe('due');
   });
 });
+
+describe('late confirmation while a guard runs (D14)', () => {
+  const guard = { loggedAt: at(11), guardEndsAt: at(13) };
+  const base = { schedule: fixed('07:00'), medication: med(), day: DAY, nextScheduledAt: at(12) };
+
+  it('sets lateOpensAt on a not-confirmed dose while the guard is active', () => {
+    const derived = deriveState({ ...base, now: at(11, 10), previousConfirmationOfSameMed: guard });
+    expect(derived.state).toBe('notConfirmed');
+    expect(derived.lateOpensAt).toEqual(at(13));
+    const recorded = deriveState({
+      ...base,
+      now: at(11, 10),
+      latestEvent: event('notConfirmed', at(7, 15)),
+      previousConfirmationOfSameMed: guard,
+    });
+    expect(recorded.lateOpensAt).toEqual(at(13));
+  });
+
+  it('leaves lateOpensAt unset without an active guard', () => {
+    expect(deriveState({ ...base, now: at(11, 10) }).lateOpensAt).toBeUndefined();
+    const ended = deriveState({ ...base, now: at(13, 5), previousConfirmationOfSameMed: guard });
+    expect(ended.lateOpensAt).toBeUndefined();
+  });
+});

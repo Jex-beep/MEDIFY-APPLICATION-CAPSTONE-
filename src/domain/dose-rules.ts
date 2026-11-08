@@ -153,6 +153,8 @@ export interface DerivedDose {
   lateDeadline?: Date;
   companionNotifiedAt?: Date;
   blockedByLoggedAt?: Date;
+  /** Late confirmation opens here, when the same medicine's guard is still running (D14). */
+  lateOpensAt?: Date;
 }
 
 /**
@@ -171,6 +173,10 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
     graceEndsAt: graceEndsAt(schedule, day, medication.priority),
   };
   const deadline = lateDeadline(nextScheduledAt, day);
+  const guard = input.previousConfirmationOfSameMed;
+  const isGuardActive = guard !== undefined && now.getTime() < guard.guardEndsAt.getTime();
+  // A not-confirmed dose can be confirmed late only after the guard ends (D14).
+  const lateWait = isGuardActive ? { lateOpensAt: guard.guardEndsAt } : {};
 
   if (latestEvent) {
     const recordedAt = new Date(latestEvent.recordedAt);
@@ -185,6 +191,7 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
           state: 'notConfirmed',
           companionNotifiedAt: recordedAt,
           lateDeadline: deadline,
+          ...lateWait,
         };
       case 'confirmed': {
         const guardEndsAt = new Date(
@@ -199,9 +206,8 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
     }
   }
 
-  const guard = input.previousConfirmationOfSameMed;
   const guardBlocked = (): DerivedDose | null =>
-    guard && now.getTime() < guard.guardEndsAt.getTime()
+    guard && isGuardActive
       ? {
           ...base,
           state: 'guardBlocked',
@@ -223,6 +229,7 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
       state: 'notConfirmed',
       companionNotifiedAt: base.graceEndsAt,
       lateDeadline: deadline,
+      ...lateWait,
     };
   }
   if (now.getTime() < base.opensAt.getTime()) {
