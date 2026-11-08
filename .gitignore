@@ -41,3 +41,13 @@ example
 # generated native folders
 /ios
 /android
+
+# test coverage
+coverage/
+
+# local AI tooling and notes (not part of the app)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+docs/plans/
+docs/manuscript-revisions.md

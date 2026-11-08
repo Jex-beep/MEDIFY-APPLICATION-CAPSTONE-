@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { palette, radii, spacing, touch, type ColorName } from '@/theme';
+
+import { AppText } from './AppText';
+import { PressableScale } from './PressableScale';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'danger-outline' | 'ghost';
+
+type ButtonProps = {
+  label: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  /** Full spoken label when the visible label is short (e.g. "I took Glimepiride 2 mg…"). */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  isDisabled?: boolean;
+  /** Shows a spinner and blocks presses while a request is in flight. */
+  isBusy?: boolean;
+  /** Optional leading element, e.g. an icon. */
+  icon?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+};
+
+const LABEL_TONE: Readonly<Record<ButtonVariant, ColorName>> = {
+  primary: 'onPrimary',
+  secondary: 'text',
+  'danger-outline': 'alertStrong',
+  ghost: 'primary',
+};
+
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  accessibilityLabel,
+  accessibilityHint,
+  isDisabled = false,
+  isBusy = false,
+  icon,
+  style,
+}: ButtonProps) {
+  const isInactive = isDisabled || isBusy;
+  const tone = LABEL_TONE[variant];
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isInactive, busy: isBusy }}
+      disabled={isInactive}
+      onPress={onPress}
+      style={[styles.base, variantStyles[variant], isDisabled && styles.disabled, style]}
+      pressedStyle={pressedStyles[variant]}>
+      <View style={styles.content}>
+        {isBusy ? (
+          <ActivityIndicator size="small" color={palette.light[tone]} />
+        ) : (
+          icon
+        )}
+        <AppText variant="label" tone={tone}>
+          {label}
+        </AppText>
+      </View>
+    </PressableScale>
+  );
+}
+
+const c = palette.light;
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: touch.min,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  disabled: {
+    opacity: 0.5,
+  },
+});
+
+const variantStyles = StyleSheet.create({
+  primary: { backgroundColor: c.primary, borderColor: c.primary },
+  secondary: { backgroundColor: c.surface, borderColor: c.border },
+  'danger-outline': { backgroundColor: c.surface, borderColor: c.alertBorder },
+  ghost: { backgroundColor: 'transparent' },
+});
+
+const pressedStyles = StyleSheet.create({
+  primary: { backgroundColor: c.primaryPressed },
+  secondary: { backgroundColor: c.surfaceMuted },
+  'danger-outline': { backgroundColor: c.alertSoft },
+  ghost: { backgroundColor: c.surfaceMuted },
+});
