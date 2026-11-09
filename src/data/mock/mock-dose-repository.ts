@@ -13,7 +13,9 @@ import type {
 } from '../types';
 
 import { activeGuard, buildDayViews, medicineForDose, parseDoseId } from './build-day';
+import { buildCompanionScenario } from './companion-scenarios';
 import type { ScenarioClock } from './mock-clock';
+import { MockCompanionStore } from './mock-companion-store';
 import { MockStore } from './mock-store';
 import { buildScenario, type ScenarioName } from './scenarios';
 
@@ -42,18 +44,35 @@ export class MockDoseRepository implements DoseRepository {
   private scenarioName: ScenarioName | null;
   private readonly clock: ScenarioClock;
   private readonly store: MockStore;
+  /** The companion store's active-since (D15); none means no companion claim on any card. */
+  private readonly companionActiveSince: () => Date | undefined;
+  /** The day scenarios resolve against; fixed in tests so midnight cannot split a test. */
+  private readonly scenarioDay: () => Date;
 
-  constructor(clock: ScenarioClock, store: MockStore, scenarioName: ScenarioName | null = null) {
+  constructor(
+    clock: ScenarioClock,
+    store: MockStore,
+    scenarioName: ScenarioName | null = null,
+    companionActiveSince: () => Date | undefined = () => undefined,
+    scenarioDay: () => Date = () => startOfDay(new Date()),
+  ) {
     this.clock = clock;
     this.store = store;
     this.scenarioName = scenarioName;
+    this.companionActiveSince = companionActiveSince;
+    this.scenarioDay = scenarioDay;
     this.clock.reset(store.get().baseTime);
   }
 
   /** A repository with its own store, loaded with a named scenario. */
-  static forScenario(clock: ScenarioClock, name: ScenarioName): MockDoseRepository {
-    const store = new MockStore(buildScenario(name, startOfDay(new Date())));
-    return new MockDoseRepository(clock, store, name);
+  static forScenario(
+    clock: ScenarioClock,
+    name: ScenarioName,
+    day: Date = startOfDay(new Date()),
+  ): MockDoseRepository {
+    const store = new MockStore(buildScenario(name, day));
+    const companions = new MockCompanionStore(buildCompanionScenario(name, day));
+    return new MockDoseRepository(clock, store, name, () => companions.companionActiveSince(), () => day);
   }
 
   /** Name of the loaded scenario, or null for custom test data. */
@@ -64,7 +83,7 @@ export class MockDoseRepository implements DoseRepository {
   /** Switches to another scenario and restarts the clock at its base time. */
   loadScenario(name: ScenarioName): void {
     this.scenarioName = name;
-    const data = buildScenario(name, startOfDay(new Date()));
+    const data = buildScenario(name, this.scenarioDay());
     this.clock.reset(data.baseTime);
     this.store.replace(data);
   }
@@ -81,7 +100,7 @@ export class MockDoseRepository implements DoseRepository {
     return {
       date: day,
       profile: data.profile,
-      doses: buildDayViews(data, day, this.clock.now()),
+      doses: buildDayViews(data, day, this.clock.now(), this.companionActiveSince()),
     };
   }
 
@@ -104,7 +123,7 @@ export class MockDoseRepository implements DoseRepository {
         if (!view.lateDeadline || now.getTime() >= view.lateDeadline.getTime()) {
           return fail(
             'LATE_WINDOW_CLOSED',
-            'It is now too late to record this dose as taken. Your companion has been told it was missed.',
+            'It is now too late to record this dose as taken.',
           );
         }
         return this.guardError(view, now) ?? this.record(view, 'confirmedLate', now);
@@ -166,7 +185,7 @@ export class MockDoseRepository implements DoseRepository {
     const parsed = parseDoseId(doseId);
     if (!parsed || !isValidDayKey(parsed.dayKey)) return undefined;
     const day = fromDayKey(parsed.dayKey);
-    return buildDayViews(this.store.get(), day, now).find((v) => v.id === doseId);
+    return buildDayViews(this.store.get(), day, now, this.companionActiveSince()).find((v) => v.id === doseId);
   }
 
   private guardError(view: DoseView, now: Date): Result<DoseView> | null {

@@ -15,8 +15,8 @@ export function statusCopy(profile: AccountProfile | null): StatusCopy | null {
     return {
       kind: 'deactivated',
       title: 'Reactivate your account?',
-      body: "Your account is deactivated. Reactivate it to start your reminders and your companion's alerts again.",
-      banner: "Your account is deactivated, so reminders and your companion's alerts are off.",
+      body: "Your account is deactivated. Reactivate it to start your reminders and any companion alerts again.",
+      banner: "Your account is deactivated, so reminders and companion alerts are off.",
       action: 'Reactivate account',
     };
   }
@@ -26,7 +26,7 @@ export function statusCopy(profile: AccountProfile | null): StatusCopy | null {
       kind: 'deletionRequested',
       title: 'Cancel account deletion?',
       body: `Your account is set to be deleted on ${date}. Cancel the deletion to keep your account and restore your reminders and alerts.`,
-      banner: `Your account is set to be deleted on ${date}, so reminders and your companion's alerts are off.`,
+      banner: `Your account is set to be deleted on ${date}, so reminders and companion alerts are off.`,
       action: 'Cancel deletion',
     };
   }

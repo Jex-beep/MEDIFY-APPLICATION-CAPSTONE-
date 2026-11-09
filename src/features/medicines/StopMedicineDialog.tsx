@@ -45,7 +45,7 @@ export function StopMedicineDialog({
         </>
       }>
       <AppText tone="textMuted" style={styles.center}>
-        {name} will no longer appear on your Today list from now on, and your companion will not be
+        {name} will no longer appear on your Today list from now on, and no companion will be
         alerted about it. Doses you already recorded stay in your record. You can start it again
         at any time.
       </AppText>

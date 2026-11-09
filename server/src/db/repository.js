@@ -53,24 +53,6 @@ export function createRepository(env) {
     },
 
     /**
-     * The live pairing for a primary user, if any.
-     *
-     * Only an accepted, unpaused pairing receives alerts: pausing must actually
-     * suppress them, or FR-24 would be a label rather than a behaviour.
-     */
-    async findActivePairing(primaryUserId) {
-      const { data, error } = await client
-        .from('pairings')
-        .select('id, companion_id')
-        .eq('primary_user_id', primaryUserId)
-        .eq('status', 'active')
-        .not('companion_id', 'is', null)
-        .maybeSingle()
-      if (error) throw error
-      return data
-    },
-
-    /**
      * Claims the right to send a prompt for this dose.
      *
      * Returns false when a row already exists, which is how the minute-cron
@@ -92,35 +74,20 @@ export function createRepository(env) {
       return true
     },
 
-    /** Claims one alert stage. Returns false if that stage was already sent. */
-    async claimAlertStage({ dose, pairingId, stage, unverified, disclosedName }, now) {
-      const { data, error } = await client
-        .from('alerts')
-        .insert({
-          dose_event_id: dose.id,
-          pairing_id: pairingId,
-          primary_user_id: dose.owner_id,
-          stage,
-          dispatched_at: now.toISOString(),
-          was_unverified: unverified,
-          disclosed_medication_name: disclosedName,
-        })
-        .select('id')
-        .single()
-
-      if (error) {
-        if (isUniqueViolation(error)) return null
-        throw error
-      }
-      return data.id
-    },
-
-    async markAlertDelivery(alertId, status) {
-      const { error } = await client
-        .from('alerts')
-        .update({ delivery_status: status })
-        .eq('id', alertId)
+    /**
+     * Asks the database to issue one alert stage (D7). It locks the dose, re-checks it, picks
+     * the active companion and writes the alert with its in-app notice in one transaction.
+     * Returns { issued, reason } or { issued: true, alert_id, notice_id, companion_id, payload }.
+     */
+    async issueCompanionAlert({ doseId, stage, unverified }, now) {
+      const { data, error } = await client.rpc('issue_companion_alert', {
+        p_dose_event_id: doseId,
+        p_stage: stage,
+        p_unverified: unverified,
+        p_now: now.toISOString(),
+      })
       if (error) throw error
+      return data
     },
 
     async markPromptDelivery(doseEventId, status) {

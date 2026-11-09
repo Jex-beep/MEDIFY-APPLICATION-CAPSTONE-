@@ -1,4 +1,5 @@
 // Test-only fixtures for the Supabase data layer (excluded from coverage).
+import type { CompanionGateway } from './companion-gateway';
 import type { DoseGateway, GatewayResult, MedicineGateway } from './gateway';
 import type { Hub } from './realtime-hub';
 
@@ -94,6 +95,7 @@ export function fakeDoseGateway(overrides: Partial<DoseGateway> = {}): jest.Mock
     withdraw: jest.fn(async () => ok({})),
     topUp: jest.fn(async () => ok(0)),
     fetchProfile: jest.fn(async () => ok({ id: OWNER_ID, display_name: 'Rosa' })),
+    recordSync: jest.fn(async () => ok(null)),
     ...overrides,
   } as jest.Mocked<DoseGateway>;
 }
@@ -113,5 +115,74 @@ export function fakeMedicineGateway(overrides: Partial<MedicineGateway> = {}): j
 }
 
 export function fakeHub(): Hub & { emit: jest.Mock } {
-  return { start: jest.fn(), stop: jest.fn(), listen: jest.fn(() => () => {}), emit: jest.fn() };
+  return { start: jest.fn(), refreshAuth: jest.fn(), stop: jest.fn(), listen: jest.fn(() => () => {}), emit: jest.fn() };
+}
+
+export const PAIRING_ID = '0b6c3c2e-4444-4a8e-9a54-6a1f7a0e0004';
+
+/** A my_pairings() row: the caller looks out for Elena. */
+export function pairingRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: PAIRING_ID,
+    role: 'companion',
+    status: 'active',
+    counterpart_name: 'Elena',
+    invited_phone: null,
+    invited_at: iso(9, 0, -30),
+    responded_at: iso(10, 0, -30),
+    paused_at: null,
+    active_since: iso(10, 0, -30),
+    is_counterpart_active: true,
+    ...overrides,
+  };
+}
+
+/** A companion_day_doses() item. */
+export function companionDoseRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: DOSE_ID,
+    medication_id: MED_ID,
+    medication_name: 'Metformin',
+    dosage: '500 mg',
+    scheduled_for: iso(8),
+    window_ends_at: null,
+    schedule_kind: 'clock',
+    window_name: null,
+    card_state: 'confirmed',
+    opens_at: iso(7),
+    confirmed_at: iso(8, 4),
+    skipped_at: null,
+    confirmed_late: false,
+    ...overrides,
+  };
+}
+
+export function companionMedicineRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: MED_ID,
+    name: 'Metformin',
+    dosage: '500 mg',
+    form: 'tablet',
+    meal_requirement: 'none',
+    priority: 'high',
+    is_as_needed: false,
+    regimen: { type: 'daily', slots: [{ id: 'e1', timing: { kind: 'fixed', time: '08:00' } }] },
+    ...overrides,
+  };
+}
+
+export function fakeCompanionGateway(overrides: Partial<CompanionGateway> = {}): jest.Mocked<CompanionGateway> {
+  return {
+    myPairings: jest.fn(async () => ok([pairingRow()])),
+    invite: jest.fn(async () => ok({ id: PAIRING_ID, invited_phone: '+639170000011', invited_at: iso(9) })),
+    accept: jest.fn(async () => ok({})),
+    decline: jest.fn(async () => ok({})),
+    setStatus: jest.fn(async () => ok({})),
+    leave: jest.fn(async () => ok({})),
+    medicines: jest.fn(async () => ok([companionMedicineRow()])),
+    day: jest.fn(async () => ok([companionDoseRow()])),
+    listNotices: jest.fn(async () => ok([])),
+    markNoticesRead: jest.fn(async () => ok(1)),
+    ...overrides,
+  } as jest.Mocked<CompanionGateway>;
 }

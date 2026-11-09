@@ -8,18 +8,21 @@ type CountBadgeProps = {
   count: number;
   /** Spoken text, e.g. "5 doses". The badge itself is decorative for screen readers otherwise. */
   accessibilityLabel?: string;
+  /** 'sm' for a tab badge. */
+  size?: 'md' | 'sm';
 };
 
 const BADGE_SIZE = 32;
+const SMALL_SIZE = 22;
 
 /** Round dark-green count, as next to each part of the day (148, 171). */
-export function CountBadge({ count, accessibilityLabel }: CountBadgeProps) {
+export function CountBadge({ count, accessibilityLabel, size = 'md' }: CountBadgeProps) {
   return (
     <View
-      style={styles.badge}
+      style={[styles.badge, size === 'sm' && styles.small]}
       accessible={accessibilityLabel !== undefined}
       accessibilityLabel={accessibilityLabel}>
-      <AppText variant="label" tone="onPrimary">
+      <AppText variant={size === 'sm' ? 'tabLabel' : 'label'} tone="onPrimary">
         {count}
       </AppText>
     </View>
@@ -36,4 +39,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  small: { minWidth: SMALL_SIZE, height: SMALL_SIZE, paddingHorizontal: spacing.xs },
 });

@@ -3,6 +3,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { palette, radii, spacing, touch } from '@/theme';
 
@@ -10,6 +11,8 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'children'> & {
   label: string;
   icon: SymbolViewProps['name'];
   isWide: boolean;
+  /** Unread alerts plus requests (it-4 D14); 0 hides the badge. */
+  badgeCount?: number;
 };
 
 const ICON_SIZE = 24;
@@ -20,10 +23,12 @@ const INDICATOR = 3;
  * Tab used inside `TabTrigger asChild`, which passes `isFocused` and the press handlers.
  * Wide: text tab with an underline. Mobile: icon over a 14 pt label with a top bar (D7).
  */
-export function TabButton({ label, icon, isWide, isFocused = false, ...rest }: TabButtonProps) {
+export function TabButton({ label, icon, isWide, badgeCount = 0, isFocused = false, ...rest }: TabButtonProps) {
+  const hasBadge = badgeCount > 0;
+  const badge = hasBadge ? <CountBadge count={badgeCount} size="sm" /> : null;
   const a11y = {
     accessibilityRole: 'tab' as const,
-    accessibilityLabel: label,
+    accessibilityLabel: hasBadge ? `${label}, ${badgeCount} new` : label,
     accessibilityState: { selected: isFocused },
   };
 
@@ -34,9 +39,12 @@ export function TabButton({ label, icon, isWide, isFocused = false, ...rest }: T
         {...a11y}
         style={[styles.wide, isFocused && styles.wideActive]}
         pressedStyle={styles.widePressed}>
-        <AppText variant={isFocused ? 'label' : 'body'} tone={isFocused ? 'text' : 'textMuted'}>
-          {label}
-        </AppText>
+        <View style={styles.wideContent}>
+          <AppText variant={isFocused ? 'label' : 'body'} tone={isFocused ? 'text' : 'textMuted'}>
+            {label}
+          </AppText>
+          {badge}
+        </View>
       </PressableScale>
     );
   }
@@ -45,12 +53,15 @@ export function TabButton({ label, icon, isWide, isFocused = false, ...rest }: T
   return (
     <PressableScale {...rest} {...a11y} style={styles.mobile} pressedStyle={styles.mobilePressed}>
       <View style={[styles.indicator, isFocused && styles.indicatorActive]} />
-      <SymbolView
-        name={icon}
-        size={ICON_SIZE}
-        tintColor={tint}
-        fallback={<View style={styles.iconFallback} />}
-      />
+      <View>
+        <SymbolView
+          name={icon}
+          size={ICON_SIZE}
+          tintColor={tint}
+          fallback={<View style={styles.iconFallback} />}
+        />
+        {hasBadge && <View style={styles.mobileBadge}>{badge}</View>}
+      </View>
       <AppText variant="tabLabel" tone={isFocused ? 'primary' : 'textMuted'} numberOfLines={1}>
         {label}
       </AppText>
@@ -70,6 +81,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.sm,
     borderTopRightRadius: radii.sm,
   },
+  wideContent: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  mobileBadge: { position: 'absolute', top: -spacing.sm, left: ICON_SIZE - spacing.sm },
   wideActive: { backgroundColor: c.surfaceMuted, borderBottomColor: c.primary },
   widePressed: { backgroundColor: c.surfaceMuted },
   mobile: {

@@ -122,3 +122,29 @@ describe('SupabaseDoseRepository writes (plan D10, D12)', () => {
     expect(hub.emit).toHaveBeenCalledTimes(6);
   });
 });
+
+describe('SupabaseDoseRepository sync heartbeat (it-4 D9)', () => {
+  it('records a sync at most once per 60 s after a successful read', async () => {
+    let now = 1_000_000;
+    const gateway = fakeDoseGateway();
+    const repo = new SupabaseDoseRepository(gateway, fakeHub(), () => now);
+    await repo.getDay(DAY);
+    await repo.getDay(DAY);
+    expect(gateway.recordSync).toHaveBeenCalledTimes(1);
+    now += 60_000;
+    await repo.getDay(DAY);
+    expect(gateway.recordSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a failed sync and never records one for a failed read', async () => {
+    const failing = fakeDoseGateway({
+      recordSync: jest.fn(async () => {
+        throw new Error('offline');
+      }),
+    });
+    await expect(new SupabaseDoseRepository(failing, fakeHub()).getDay(DAY)).resolves.toBeDefined();
+    const unread = fakeDoseGateway({ fetchDay: jest.fn(async () => networkError) });
+    await expect(new SupabaseDoseRepository(unread, fakeHub()).getDay(DAY)).rejects.toThrow();
+    expect(unread.recordSync).not.toHaveBeenCalled();
+  });
+});

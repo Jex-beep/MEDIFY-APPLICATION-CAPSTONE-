@@ -17,8 +17,8 @@ function query(table) {
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: (table) => query(table),
-    rpc: async (fn) => {
-      calls.push(['rpc', fn])
+    rpc: async (fn, args) => {
+      calls.push(['rpc', fn, args])
       return { data: 4, error: null }
     },
   }),
@@ -43,6 +43,18 @@ describe('repository writes', () => {
     const repo = createRepository({ supabaseUrl: 'http://x', serviceRoleKey: 'k' })
 
     expect(await repo.topUpDoseEvents()).toBe(4)
-    expect(calls).toContainEqual(['rpc', 'top_up_all_dose_events'])
+    expect(calls).toContainEqual(['rpc', 'top_up_all_dose_events', undefined])
+  })
+
+  test('issueCompanionAlert passes the dose, stage, flag and pass time to the RPC', async () => {
+    calls.length = 0
+    const repo = createRepository({ supabaseUrl: 'http://x', serviceRoleKey: 'k' })
+    const now = new Date('2026-09-14T08:15:00.000Z')
+
+    await repo.issueCompanionAlert({ doseId: 'dose-1', stage: 2, unverified: true }, now)
+
+    expect(calls).toContainEqual(['rpc', 'issue_companion_alert', {
+      p_dose_event_id: 'dose-1', p_stage: 2, p_unverified: true, p_now: '2026-09-14T08:15:00.000Z',
+    }])
   })
 })

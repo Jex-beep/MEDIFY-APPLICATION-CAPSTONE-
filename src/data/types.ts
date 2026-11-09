@@ -88,6 +88,8 @@ export interface DoseView {
   blockedByLoggedAt?: Date;
   /** A late confirmation is possible only from this time, because a guard is running (D14). */
   lateOpensAt?: Date;
+  /** Confirming late now would tell a companion (it-4 D12). Never assumed: absent means no. */
+  companionWillHearLate?: boolean;
 }
 
 export interface DayDoses {

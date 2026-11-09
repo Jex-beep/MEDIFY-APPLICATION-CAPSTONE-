@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 
 import { authRepository, realtime, sessionHooks } from '@/data';
 import type { AccountProfile, AuthSession } from '@/data/auth/auth-repository';
+import { normalizePhMobile } from '@/lib/phone';
 import { watchAppLifecycle } from '@/lib/supabase/app-lifecycle';
 
 import { AuthContext, type AuthContextValue, type AuthState } from './use-auth';
@@ -55,6 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       realtime.start(session.userId);
       const profile = await loadProfile();
       if (isStale) return;
+      // Requests addressed to this verified number arrive live too (it-4 D13).
+      if (profile?.phone) realtime.start(session.userId, normalizePhMobile(profile.phone));
       if (profile?.state === 'adminDeactivated') {
         await authRepository.signOut();
         return;
@@ -69,8 +72,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     authRepository.getSession().then(enter, () => enter(null));
     // GoTrue warns against awaiting other auth calls inside its callback, so defer the work.
-    const unsubscribe = authRepository.onSessionChange((session) => {
-      setTimeout(() => void enter(session), 0);
+    // The event may come from ANOTHER tab (GoTrue broadcasts auth events across tabs of one
+    // origin), carrying that tab's account. Tabs keep their own session when "Remember me" is
+    // off, so never trust the payload: re-read this tab's session, and put this tab's token
+    // back on the realtime socket (the broadcast also replaced it there).
+    const unsubscribe = authRepository.onSessionChange(() => {
+      setTimeout(() => {
+        authRepository
+          .getSession()
+          .catch(() => null)
+          .then((own) => {
+            realtime.refreshAuth();
+            return enter(own);
+          });
+      }, 0);
     });
     const stopLifecycle = watchAppLifecycle(
       {

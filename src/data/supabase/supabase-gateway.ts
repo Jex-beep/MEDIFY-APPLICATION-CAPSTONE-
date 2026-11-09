@@ -36,7 +36,7 @@ export function classifyError(error: RawError, status: number): DbError {
 
 type Response = { data: unknown; error: RawError | null; status: number };
 
-async function run(request: PromiseLike<Response>): Promise<GatewayResult> {
+export async function runRequest(request: PromiseLike<Response>): Promise<GatewayResult> {
   try {
     const { data, error, status } = await request;
     return error ? { error: classifyError(error, status) } : { data };
@@ -45,23 +45,51 @@ async function run(request: PromiseLike<Response>): Promise<GatewayResult> {
   }
 }
 
+const SIGNED_OUT: GatewayResult = { error: { kind: 'auth' } };
+
+/** The signed-in user's id from the client session, for the owner filters. */
+async function currentUserId(client: SupabaseClient): Promise<string | null> {
+  try {
+    const { data } = await client.auth.getSession();
+    return data.session?.user.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Runs an owner-scoped read. RLS already limits rows to the owner; the explicit owner filter
+ * is belt and braces, so no future policy can mix another person's rows in (it-4 D13).
+ */
+async function asOwner(
+  client: SupabaseClient,
+  build: (userId: string) => PromiseLike<Response>,
+): Promise<GatewayResult> {
+  const userId = await currentUserId(client);
+  return userId ? runRequest(build(userId)) : SIGNED_OUT;
+}
+
 const MEDICINE_SELECT =
   '*, schedule_entries(*), regimen_steps(*), medication_regimen_versions(*)';
 
 export function createDoseGateway(client: SupabaseClient): DoseGateway {
-  const rpc = (fn: string, args?: Record<string, unknown>) => run(client.rpc(fn, args));
+  const rpc = (fn: string, args?: Record<string, unknown>) => runRequest(client.rpc(fn, args));
   return {
     fetchDay: (fromIso, toIso) =>
-      run(
+      asOwner(client, (userId) =>
         client
           .from('v_day_doses')
           .select('*')
+          .eq('owner_id', userId)
           .eq('is_as_needed', false)
           .gte('scheduled_for', fromIso)
           .lt('scheduled_for', toIso)
           .order('scheduled_for', { ascending: true }),
       ),
-    fetchDose: (id) => run(client.from('v_day_doses').select('*').eq('id', id).maybeSingle()),
+    fetchDose: (id) =>
+      asOwner(client, (userId) =>
+        client.from('v_day_doses').select('*').eq('owner_id', userId).eq('id', id).maybeSingle(),
+      ),
     confirm: (id, late) =>
       rpc('confirm_dose', {
         p_dose_event_id: id,
@@ -71,17 +99,25 @@ export function createDoseGateway(client: SupabaseClient): DoseGateway {
     skip: (id) => rpc('skip_dose', { p_dose_event_id: id }),
     withdraw: (id) => rpc('withdraw_dose', { p_dose_event_id: id }),
     topUp: () => rpc('top_up_my_dose_events'),
-    fetchProfile: () => run(client.from('profiles').select('id, display_name').maybeSingle()),
+    fetchProfile: () =>
+      asOwner(client, (userId) =>
+        client.from('profiles').select('id, display_name').eq('id', userId).maybeSingle(),
+      ),
+    recordSync: () => rpc('record_sync'),
   };
 }
 
 export function createMedicineGateway(client: SupabaseClient): MedicineGateway {
-  const rpc = (fn: string, args?: Record<string, unknown>) => run(client.rpc(fn, args));
+  const rpc = (fn: string, args?: Record<string, unknown>) => runRequest(client.rpc(fn, args));
   return {
     listMedicines: () =>
-      run(client.from('medications').select(MEDICINE_SELECT).order('created_at')),
+      asOwner(client, (userId) =>
+        client.from('medications').select(MEDICINE_SELECT).eq('owner_id', userId).order('created_at'),
+      ),
     getMedicine: (id) =>
-      run(client.from('medications').select(MEDICINE_SELECT).eq('id', id).maybeSingle()),
+      asOwner(client, (userId) =>
+        client.from('medications').select(MEDICINE_SELECT).eq('owner_id', userId).eq('id', id).maybeSingle(),
+      ),
     saveMedicine: (payload) => rpc('save_medicine', { p_payload: payload }),
     previewChange: (id, payload) =>
       rpc('preview_medicine_change', { p_medication_id: id, p_payload: payload }),

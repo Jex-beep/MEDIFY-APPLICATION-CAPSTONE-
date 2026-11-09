@@ -89,6 +89,16 @@ describe('ConfirmDoseDialog', () => {
     expect(screen.getByText(/already logged at 8:03 pm/)).toBeTruthy();
   });
 
+  it('says nothing about a companion when none will hear (it-4 D12)', async () => {
+    await renderDialog({ isLate: true });
+    expect(screen.queryByText(/Your companion will be told/)).toBeNull();
+  });
+
+  it('mentions the companion only when one will hear about it (it-4 D12)', async () => {
+    await renderDialog({ isLate: true, dose: { ...dose, state: 'notConfirmed', companionWillHearLate: true } });
+    expect(screen.getByText(/Your companion will be told it has now been taken\./)).toBeTruthy();
+  });
+
   it('says until when undo is shorter than two hours', async () => {
     await renderDialog({ undoUntil: new Date(2026, 8, 16, 8, 15) });
     expect(screen.getByText(/Undo stays on the card until 8:15\sam/)).toBeTruthy();

@@ -142,6 +142,17 @@ export interface DeriveStateInput {
    * A withdrawal after grace does not alert retroactively (FR-21a, FR-30a).
    */
   hasWithdrawnConfirmation?: boolean;
+  /**
+   * Since when a companion has been alerted (it-4 D12). Undefined means no active companion,
+   * so no card may claim one was told. A dose whose grace ended before it was never alerted.
+   */
+  companionActiveSince?: Date;
+}
+
+/** The mock's "your companion was told at" time: grace end, only if a companion was active then. */
+function notifiedAt(graceEnds: Date, at: Date, activeSince: Date | undefined): { companionNotifiedAt?: Date } {
+  if (!activeSince || graceEnds.getTime() < activeSince.getTime()) return {};
+  return { companionNotifiedAt: at };
 }
 
 export interface DerivedDose {
@@ -177,6 +188,7 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
   const isGuardActive = guard !== undefined && now.getTime() < guard.guardEndsAt.getTime();
   // A not-confirmed dose can be confirmed late only after the guard ends (D14).
   const lateWait = isGuardActive ? { lateOpensAt: guard.guardEndsAt } : {};
+  const since = input.companionActiveSince;
 
   if (latestEvent) {
     const recordedAt = new Date(latestEvent.recordedAt);
@@ -189,13 +201,13 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
           ...base,
           state: 'confirmedLate',
           loggedAt: recordedAt,
-          companionNotifiedAt: base.graceEndsAt,
+          ...notifiedAt(base.graceEndsAt, base.graceEndsAt, since),
         };
       case 'notConfirmed':
         return {
           ...base,
           state: 'notConfirmed',
-          companionNotifiedAt: recordedAt,
+          ...notifiedAt(base.graceEndsAt, recordedAt, since),
           lateDeadline: deadline,
           ...lateWait,
         };
@@ -233,7 +245,7 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
     return {
       ...base,
       state: 'notConfirmed',
-      companionNotifiedAt: base.graceEndsAt,
+      ...notifiedAt(base.graceEndsAt, base.graceEndsAt, since),
       lateDeadline: deadline,
       ...lateWait,
     };

@@ -23,23 +23,30 @@ function profileFrom(value: unknown): Profile {
   return { id, displayName };
 }
 
+/** The sync heartbeat is sent at most this often (it-4 D9). */
+export const SYNC_INTERVAL_MS = 60_000;
+
 /**
  * Today on Supabase (plan D10). The server decides every card state (v_day_doses.card_state);
  * this class only reads, writes through the dose RPCs, and maps errors to plain language.
  */
 export class SupabaseDoseRepository implements DoseRepository {
   private toppedUpDay: string | null = null;
+  private lastSyncAt: number | null = null;
   private readonly gateway: DoseGateway;
   private readonly hub: Hub;
+  private readonly nowMs: () => number;
 
-  constructor(gateway: DoseGateway, hub: Hub) {
+  constructor(gateway: DoseGateway, hub: Hub, nowMs: () => number = Date.now) {
     this.gateway = gateway;
     this.hub = hub;
+    this.nowMs = nowMs;
   }
 
   /** Forget per-session state (sign-out). */
   resetSession(): void {
     this.toppedUpDay = null;
+    this.lastSyncAt = null;
   }
 
   async getDay(date: Date): Promise<DayDoses> {
@@ -55,6 +62,7 @@ export class SupabaseDoseRepository implements DoseRepository {
     const doses = rows.map(doseViewFromRow);
     // Never show a partial list: one bad row fails the whole day, so Today shows its error.
     if (doses.some((d) => d === null)) throw new ReadError('invalid', RPC_MESSAGES.unknown);
+    await this.recordSyncThrottled();
     return { date: day, profile, doses: doses as DoseView[] };
   }
 
@@ -79,6 +87,21 @@ export class SupabaseDoseRepository implements DoseRepository {
     if (this.toppedUpDay === dayKey) return;
     const result = await this.gateway.topUp();
     if (!isGatewayError(result)) this.toppedUpDay = dayKey;
+  }
+
+  /**
+   * A successful read means nothing is waiting to sync (there is no offline queue yet), so
+   * the server may treat this account's confirmations as current (C18). Failures are ignored.
+   */
+  private async recordSyncThrottled(): Promise<void> {
+    const now = this.nowMs();
+    if (this.lastSyncAt !== null && now - this.lastSyncAt < SYNC_INTERVAL_MS) return;
+    this.lastSyncAt = now;
+    try {
+      await this.gateway.recordSync();
+    } catch {
+      // Best effort only.
+    }
   }
 
   private async write(

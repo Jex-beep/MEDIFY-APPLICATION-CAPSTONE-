@@ -38,7 +38,7 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function timingFor(row: Row, scheduledAt: Date): DoseTiming | undefined {
+export function timingFor(row: Row, scheduledAt: Date): DoseTiming | undefined {
   if (row.schedule_kind === 'window') {
     const window = oneOf(row.window_name, PERIODS);
     return window ? { kind: 'window', window } : undefined;
@@ -158,5 +158,7 @@ export function doseViewFromRow(value: unknown): DoseView | null {
     opensAt,
     graceEndsAt,
     ...withoutUndefined(times),
+    // Only an explicit true from the server allows "Your companion will be told" (D12).
+    ...(value.companion_will_hear_late === true ? { companionWillHearLate: true } : {}),
   };
 }

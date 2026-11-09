@@ -39,7 +39,10 @@ export function ConfirmDoseDialog({
     ? `Undo stays on the card until ${formatTime(undoUntil)}.`
     : 'Undo stays on the card for two hours.';
   const body = isLate
-    ? `${doseSummary(dose)}. This records the dose as taken late, at ${formatTime(now)}. Your companion will be told it has now been taken.`
+    ? `${doseSummary(dose)}. This records the dose as taken late, at ${formatTime(now)}.${
+        // Only when the server says a companion will actually hear it (it-4 D12, C22).
+        dose.companionWillHearLate ? ' Your companion will be told it has now been taken.' : ''
+      }`
     : `${doseSummary(dose)}. Confirming records this dose as taken. If you tap it by mistake, ${undoText}`;
 
   return (

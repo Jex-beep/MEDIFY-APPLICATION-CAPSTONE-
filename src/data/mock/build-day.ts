@@ -98,7 +98,13 @@ function previousConfirmation(
  * One medicine's doses shown on `day` (D3). Guard length and late deadline use every
  * generated dose, so the rules follow the schedule even where a dose is hidden.
  */
-function viewsForMedicine(medicine: Medicine, data: DayData, day: Date, now: Date): DoseView[] {
+function viewsForMedicine(
+  medicine: Medicine,
+  data: DayData,
+  day: Date,
+  now: Date,
+  companionActiveSince: Date | undefined,
+): DoseView[] {
   const generated = generateDay(medicine, day);
   if (!generated) return [];
   const { medication } = generated;
@@ -114,9 +120,15 @@ function viewsForMedicine(medicine: Medicine, data: DayData, day: Date, now: Dat
       latestEvent: event,
       previousConfirmationOfSameMed: previousConfirmation(doses, schedule.id, now),
       hasWithdrawnConfirmation,
+      companionActiveSince,
     });
+    // Mock limitation (D12): claims are re-derived from the current pairing, so pausing the
+    // companion also removes past "was told" lines. The server's record is authoritative.
+    const willHearLate =
+      derived.state === 'notConfirmed' && derived.companionNotifiedAt !== undefined && companionActiveSince !== undefined;
     return {
       ...derived,
+      ...(willHearLate ? { companionWillHearLate: true } : {}),
       id: doseIdFor(schedule.id, day),
       medication,
       schedule,
@@ -149,6 +161,11 @@ export function medicineForDose(data: DayData, scheduleId: string, day: Date): M
 }
 
 /** Builds every dose shown on `day` with its server-decided state. */
-export function buildDayViews(data: DayData, day: Date, now: Date): DoseView[] {
-  return data.medicines.flatMap((m) => viewsForMedicine(m, data, day, now));
+export function buildDayViews(
+  data: DayData,
+  day: Date,
+  now: Date,
+  companionActiveSince?: Date,
+): DoseView[] {
+  return data.medicines.flatMap((m) => viewsForMedicine(m, data, day, now, companionActiveSince));
 }

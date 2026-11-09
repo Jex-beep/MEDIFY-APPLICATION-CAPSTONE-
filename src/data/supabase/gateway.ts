@@ -25,6 +25,8 @@ export interface DoseGateway {
   topUp(): Promise<GatewayResult>;
   /** The caller's profile row: { id, display_name }. */
   fetchProfile(): Promise<GatewayResult>;
+  /** Sync heartbeat (it-4 D9): tells the server this account's app is up to date. */
+  recordSync(): Promise<GatewayResult>;
 }
 
 export interface MedicineGateway {

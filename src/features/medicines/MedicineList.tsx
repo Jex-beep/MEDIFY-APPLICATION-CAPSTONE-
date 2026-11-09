@@ -11,6 +11,7 @@ type MedicineListProps = {
   medicines: readonly Medicine[];
   now: Date;
   isWide: boolean;
+  isVisibleToCompanion: boolean;
   pendingId: string | null;
   onEdit: (medicine: Medicine) => void;
   onStop: (medicine: Medicine) => void;

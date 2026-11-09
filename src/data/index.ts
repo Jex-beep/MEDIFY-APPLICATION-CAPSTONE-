@@ -49,6 +49,6 @@ export const sessionHooks = { onSignedOut: backend.onSignedOut, autoRefresh: bac
 
 /** Development-only controls for the mock backend; no-ops for Supabase. */
 export const mockControls = {
-  loadScenario: (name: ScenarioName): void => mock?.doses.loadScenario(name),
+  loadScenario: (name: ScenarioName): void => mock?.loadScenario(name),
   currentScenario: (): ScenarioName | null => mock?.doses.currentScenario() ?? null,
 };

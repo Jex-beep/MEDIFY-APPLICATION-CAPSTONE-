@@ -16,8 +16,7 @@ export const RPC_MESSAGES = {
   skippedAlready: 'This dose was already recorded as skipped.',
   cannotSkip:
     'This dose can no longer be skipped, because its time has passed or it is already recorded.',
-  lateClosed:
-    'It is now too late to record this dose as taken. Your companion has been told it was missed.',
+  lateClosed: 'It is now too late to record this dose as taken.',
   useLate: 'This dose was marked as not confirmed. Use "I took this late" to record it.',
   undoExpired: 'Undo is no longer available for this dose. It stays recorded as it is.',
   validation: 'Some details could not be saved. Check the form and try again.',

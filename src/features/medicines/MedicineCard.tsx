@@ -15,6 +15,7 @@ type MedicineCardProps = {
   medicine: Medicine;
   now: Date;
   isWide: boolean;
+  isVisibleToCompanion: boolean;
   isPending: boolean;
   onEdit: (medicine: Medicine) => void;
   onStop: (medicine: Medicine) => void;
@@ -26,6 +27,7 @@ export function MedicineCard({
   medicine,
   now,
   isWide,
+  isVisibleToCompanion,
   isPending,
   onEdit,
   onStop,
@@ -80,7 +82,7 @@ export function MedicineCard({
         </AppText>
         <View style={styles.chips}>
           <Chip label={priorityLabel(priority)} tone={PRIORITY_TONE[priority]} />
-          <Chip label="Visible to your companion" tone="taken" />
+          {isVisibleToCompanion && <Chip label="Visible to your companion" tone="taken" />}
           {isStopped && <Chip label="Stopped" tone="neutral" isOutlined />}
         </View>
       </View>

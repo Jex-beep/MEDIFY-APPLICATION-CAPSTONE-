@@ -11,6 +11,8 @@
 --   0917 000 0003  Ana Reyes       deactivated          (Reactivate prompt)
 --   0917 000 0004  Ben Cruz        deletion requested   (Cancel deletion prompt)
 --   0917 000 0005  Carla Lim       deactivated by an administrator
+--   Companions: Rosa <-> Miguel, Miguel -> Rosa (request), Rosa -> 0917 000 0011 (request),
+--   Ana -> Miguel; see the last section.
 
 set timezone to 'Asia/Manila';
 
@@ -128,6 +130,79 @@ begin
        set status = 'confirmed', confirmed_at = v_today + interval '8 hours 3 minutes',
            source = 'web', client_recorded_at = v_today + interval '8 hours 3 minutes'
      where medication_id = v_metformin and scheduled_for = v_today + interval '8 hours';
+  end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Companions (iteration 4)
+--   Rosa's companion is Miguel (active for a week), and Miguel has also asked Rosa to be
+--   his companion (FR-04: both roles at once). Rosa has an outstanding request to
+--   0917 000 0011, a test number with no account yet. Miguel looks out for Ana, whose
+--   account is deactivated, and has one "not confirmed" alert about Rosa.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_rosa   uuid := 'a0000000-0000-4000-8000-000000000001';
+  v_miguel uuid := 'a0000000-0000-4000-8000-000000000002';
+  v_ana    uuid := 'a0000000-0000-4000-8000-000000000003';
+  v_pair   uuid;
+  v_ana_pair uuid;
+  v_dose   uuid;
+  v_grace  timestamptz;
+  v_res    jsonb;
+begin
+  insert into pairings (primary_user_id, companion_id, invited_phone, status, invited_at,
+                        responded_at, active_since)
+  values (v_rosa, v_miguel, '+639170000002', 'active', now() - interval '7 days',
+          now() - interval '7 days', now() - interval '7 days')
+  returning id into v_pair;
+
+  insert into pairings (primary_user_id, invited_phone, status)
+  values (v_miguel, '+639170000001', 'invited'),
+         (v_rosa, '+639170000011', 'invited');
+
+  insert into pairings (primary_user_id, companion_id, invited_phone, status, invited_at,
+                        responded_at, active_since)
+  values (v_ana, v_miguel, '+639170000002', 'active', now() - interval '10 days',
+          now() - interval '10 days', now() - interval '10 days')
+  returning id into v_ana_pair;
+
+  insert into pairing_signals (pairing_id, primary_user_id, companion_id)
+  values (v_pair, v_rosa, v_miguel), (v_ana_pair, v_ana, v_miguel);
+
+  -- Ana was deactivated before the pairing existed, so the FR-06 notice is written here.
+  insert into notices (recipient_id, kind, pairing_id, payload)
+  values (v_miguel, 'primary_suspended', v_ana_pair,
+          jsonb_build_object('primary_name', 'Ana Reyes', 'reason', 'deactivated'));
+
+  -- One alert Miguel can see: Rosa's latest pending dose today whose grace has ended.
+  select d.id, grace_deadline(d) into v_dose, v_grace
+    from dose_events d
+    join medications m on m.id = d.medication_id
+   where d.owner_id = v_rosa and d.status = 'pending' and d.withdrawn_at is null
+     and not m.is_as_needed and m.stopped_at is null
+     and d.scheduled_for >= current_date::timestamptz
+     and grace_deadline(d) < now()
+   order by d.scheduled_for desc
+   limit 1;
+
+  if v_dose is null then
+    -- Seeded before the first dose of the day passed grace: use yesterday's 21:00 Metformin.
+    insert into dose_events (medication_id, owner_id, scheduled_for, schedule_kind)
+    select m.id, v_rosa, current_date::timestamptz - interval '3 hours', 'clock'
+      from medications m where m.owner_id = v_rosa and m.name = 'Metformin'
+    on conflict (medication_id, scheduled_for) do nothing;
+    select d.id, grace_deadline(d) into v_dose, v_grace
+      from dose_events d join medications m on m.id = d.medication_id
+     where m.owner_id = v_rosa and m.name = 'Metformin'
+       and d.scheduled_for = current_date::timestamptz - interval '3 hours';
+  end if;
+
+  update dose_events set status = 'missed' where id = v_dose and status = 'pending';
+  v_res := issue_companion_alert(v_dose, 1, false, v_grace + interval '1 minute');
+  if not coalesce((v_res ->> 'issued')::boolean, false) then
+    raise exception 'seed: the demo alert was not issued: %', v_res;
   end if;
 end
 $$;

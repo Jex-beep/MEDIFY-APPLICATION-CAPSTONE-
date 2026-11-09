@@ -150,7 +150,13 @@ describe('effectiveEvent', () => {
 });
 
 describe('deriveState', () => {
-  const base = { schedule: fixed('07:30'), medication: med(), day: DAY, nextScheduledAt: null };
+  const base = {
+    schedule: fixed('07:30'),
+    medication: med(),
+    day: DAY,
+    nextScheduledAt: null,
+    companionActiveSince: at(0),
+  };
 
   it('is notYetOpen before the opening time', () => {
     expect(deriveState({ ...base, now: at(6, 29) }).state).toBe('notYetOpen');
@@ -165,6 +171,39 @@ describe('deriveState', () => {
     expect(result.state).toBe('notConfirmed');
     expect(result.companionNotifiedAt).toEqual(at(7, 45));
     expect(result.lateDeadline).toEqual(endOfDay(DAY));
+  });
+
+  describe('the companion claim (it-4 D12)', () => {
+    it('is absent with no active companion', () => {
+      const result = deriveState({ ...base, companionActiveSince: undefined, now: at(7, 45) });
+      expect(result.state).toBe('notConfirmed');
+      expect(result.companionNotifiedAt).toBeUndefined();
+      const late = deriveState({
+        ...base,
+        companionActiveSince: undefined,
+        latestEvent: event('confirmedLate', at(9)),
+        now: at(10),
+      });
+      expect(late.companionNotifiedAt).toBeUndefined();
+    });
+
+    it('is absent when grace ended before the companion became active', () => {
+      const result = deriveState({ ...base, companionActiveSince: at(7, 46), now: at(8) });
+      expect(result.companionNotifiedAt).toBeUndefined();
+      const fromEvent = deriveState({
+        ...base,
+        companionActiveSince: at(7, 46),
+        latestEvent: event('notConfirmed', at(7, 50)),
+        now: at(8),
+      });
+      expect(fromEvent.companionNotifiedAt).toBeUndefined();
+    });
+
+    it('is present when the companion was active by the end of grace', () => {
+      expect(deriveState({ ...base, companionActiveSince: at(7, 45), now: at(8) }).companionNotifiedAt).toEqual(
+        at(7, 45),
+      );
+    });
   });
 
   it('is loggedRecently inside the guard and confirmed after it', () => {

@@ -41,7 +41,7 @@ export function SkipDoseDialog({ dose, isBusy, errorMessage, onSkip, onClose }: 
         </>
       }>
       <AppText tone="textMuted" style={styles.center}>
-        This dose will be recorded as skipped on purpose and your companion will not be alerted.
+        This dose will be recorded as skipped on purpose, so no companion is alerted about it.
       </AppText>
       {errorMessage && (
         <AppText

@@ -137,39 +137,3 @@ export function isUnverified(dose, timing, lastSyncedAt) {
   if (!lastSyncedAt) return true
   return toDate(lastSyncedAt).getTime() < graceStartsAt(dose).getTime()
 }
-
-/**
- * Builds the companion alert payload (FR-34, NFR-18).
- *
- * Withholding is the default state. The dosage and the priority level are
- * never included, whatever the settings say; the medication name appears only
- * where the primary user has enabled disclosure for that specific medication.
- * This function is the single place that decision is applied, so there is one
- * place to audit it.
- */
-export function buildAlertPayload({
-  primaryUserDisplayName,
-  medicationName,
-  discloseMedicationName,
-  unverified,
-}) {
-  const subject = primaryUserDisplayName ?? 'Someone you look out for'
-  const named = discloseMedicationName === true && Boolean(medicationName)
-
-  const what = named ? `their ${medicationName} dose` : 'a scheduled dose'
-  const body = unverified
-    ? `Medify could not verify that ${subject} has taken ${what}.`
-    : `${subject} has not confirmed ${what}.`
-
-  return {
-    title: 'Medify',
-    body: `${body} You may want to check in.`,
-    data: {
-      kind: 'companion_alert',
-      unverified: Boolean(unverified),
-      // Present only when the user has chosen to disclose it. Dosage and
-      // priority have no representation here at all, by construction.
-      ...(named ? { medicationName } : {}),
-    },
-  }
-}

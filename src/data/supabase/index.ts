@@ -5,9 +5,12 @@ import { SupabaseAuthRepository } from '../auth/supabase-auth-repository';
 import { systemClock, type Backend } from '../backend';
 
 import { RealtimeHub, type RealtimeClientLike } from './realtime-hub';
+import { createCompanionGateway } from './supabase-companion-gateway';
+import { SupabaseCompanionRepository } from './supabase-companion-repository';
 import { SupabaseDoseRepository } from './supabase-dose-repository';
 import { createDoseGateway, createMedicineGateway } from './supabase-gateway';
 import { SupabaseMedicineRepository } from './supabase-medicine-repository';
+import { SupabaseNoticeRepository } from './supabase-notice-repository';
 
 /**
  * The Supabase backend. Card states come from the server's now(); the client clock only
@@ -16,11 +19,20 @@ import { SupabaseMedicineRepository } from './supabase-medicine-repository';
 export function createSupabaseBackend(source: DataSource): Backend {
   const client = getSupabase(source);
   // supabase-js overloads channel().on(); the hub needs only the postgres_changes form.
-  const hub = new RealtimeHub(() => client as unknown as RealtimeClientLike);
+  const realtimeClient: RealtimeClientLike = {
+    channel: (name) => client.channel(name) as unknown as ReturnType<RealtimeClientLike['channel']>,
+    removeChannel: (channel) => client.removeChannel(channel as unknown as Parameters<typeof client.removeChannel>[0]),
+    // No argument: realtime-js reads the current session token through supabase-js.
+    setAuth: () => client.realtime.setAuth(),
+  };
+  const hub = new RealtimeHub(() => realtimeClient);
   const doses = new SupabaseDoseRepository(createDoseGateway(client), hub);
   const medicines = new SupabaseMedicineRepository(createMedicineGateway(client), hub, systemClock);
+  const companionGateway = createCompanionGateway(client);
+  const companions = new SupabaseCompanionRepository(companionGateway, hub);
+  const notices = new SupabaseNoticeRepository(companionGateway, hub, systemClock);
   return {
-    repositories: { doses, medicines, clock: systemClock },
+    repositories: { doses, medicines, companions, notices, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
     realtime: hub,
     onSignedOut: () => doses.resetSession(),

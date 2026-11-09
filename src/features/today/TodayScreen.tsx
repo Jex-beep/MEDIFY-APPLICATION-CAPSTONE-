@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
+import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
 import type { DoseView } from '@/data/types';
 import {
   buildTodayView,
@@ -130,6 +131,7 @@ export function TodayScreen() {
         <View style={styles.top}>
           <TodayHeader displayName={day.profile.displayName} date={now} />
           <AccountStatusBanner />
+          <CompanionAlertBanner />
           {day.doses.length > 0 && (
             <StatusCounters
               counts={countByBucket(day.doses)}

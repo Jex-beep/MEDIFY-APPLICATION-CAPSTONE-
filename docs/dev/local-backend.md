@@ -10,7 +10,7 @@ You need Docker running. The Supabase CLI runs through `npx`; no global install 
 npx supabase@latest start      # or: npm run db:start
 npx supabase@latest status     # prints the API URL and the anon key
 npx supabase@latest db reset   # WIPES local data, re-applies every migration, runs supabase/seed.sql
-npm run db:verify              # supabase/tests/schema_verification.sql: every check raises on failure
+npm run db:verify              # schema_verification.sql + companions_verification_1/_2.sql: every check raises on failure
 npm run db:seed                # re-run the demo data at any time (re-runnable)
 ```
 
@@ -46,8 +46,8 @@ Every demo account uses the password **`medify-demo`**.
 
 | Mobile number | Name | Account state | What you see |
 |---|---|---|---|
-| 0917 000 0001 | Rosa Dela Cruz | active | Medicines of every regimen; Metformin 8:00 am confirmed at 8:03 am (once it is past 8:03 am); Prednisone under Stopped |
-| 0917 000 0002 | Miguel Santos | active | Empty account |
+| 0917 000 0001 | Rosa Dela Cruz | active | Medicines of every regimen; Metformin 8:00 am confirmed at 8:03 am (once it is past 8:03 am); Prednisone under Stopped. Companion: Miguel (active). A request from Miguel to be his companion. Her own request to 0917 000 0011. |
+| 0917 000 0002 | Miguel Santos | active | No medicines. Looks out for Rosa (active) and Ana (account not active). One "not confirmed" alert about Rosa, and Ana's suspension notice, in Alerts. |
 | 0917 000 0003 | Ana Reyes | deactivated | "Reactivate your account?" prompt over Today |
 | 0917 000 0004 | Ben Cruz | deletion requested (20 days) | "Cancel account deletion?" prompt with the date |
 | 0917 000 0005 | Carla Lim | deactivated by an administrator | Sign-in refused with the administrator message |
@@ -61,6 +61,7 @@ The local stack sends no real SMS. These numbers accept the code **`123456`** (`
 - 0917 000 0010
 - 0917 000 0011
 - 0917 000 0012
+- 0917 000 0013 and 0917 000 0014 (used by the companions integration test)
 
 Any other number fails with "We could not send the SMS." To reuse a test number, delete its user in Studio (http://127.0.0.1:54323, Authentication), or run `npx supabase@latest db reset`.
 
@@ -73,9 +74,21 @@ Any other number fails with "We could not send the SMS." To reuse a test number,
 - `v_adherence_summary` buckets weeks and months by the owner's timezone, but its "has this dose passed" test uses `now()` as an instant, so it is session-independent. Check it again when the Reports iteration starts using it.
 - All dose generation is independent of the database session's timezone (PostgREST sessions run in UTC). `npm run db:verify` section 10 checks this.
 
+### Companions walkthrough
+
+The seed gives Miguel one alert about Rosa: her latest dose today whose grace had passed when you seeded, marked missed. If you seed before about 6:15 am Manila time there is none yet, so the seed uses yesterday's 9:00 pm Metformin instead, and that alert is not on today's card.
+
+1. Sign in as Miguel (0917 000 0002). The Companions tab shows a badge, Today shows the alert banner, and Alerts shows the FR-34 text. People you look out for lists Rosa (Active, View medicines) and Ana (Account not active).
+2. In another window, sign in as Rosa (0917 000 0001). Companions shows Miguel as her companion, her request to 0917 *** 0011, and Miguel's request to her. Only the seeded alerted dose says "Your companion was told at …".
+3. Pause, resume or end on Rosa's side and watch Miguel's open view of her medicines switch to "You can no longer see …" and back.
+4. Sign out of Miguel's window and create the account 0917 000 0011 (code 123456): Rosa's request is waiting on Companions at once. Accepting replaces Miguel as Rosa's companion.
+5. Sign in as Ana (0917 000 0003) and reactivate: Miguel gets "Ana's account is active again…" live.
+
+With the scheduler running (section 5), alerts for new missed doses arrive in Alerts within a minute of grace ending. Push is attempted only for companions with a registered device; the in-app notice is the delivery.
+
 ## 4. Demo data without Supabase
 
-Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines` switches the demo day. Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
+Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions` switches the demo day. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
 
 ## 5. The scheduler (missed doses and companion alerts)
 
@@ -97,4 +110,6 @@ npm run server:test                 # scheduler tests
 MEDIFY_INT=1 npm run test:int       # integration tests against the running local stack
 ```
 
-The integration test signs up 0917 000 0010. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
+The integration tests sign up 0917 000 0010, 0013 and 0014. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
+
+> Testing two accounts in one browser: sign in with "Remember me" off in each tab (each tab keeps its own session). With "Remember me" on, tabs share one saved session, so the last sign-in applies to every tab.

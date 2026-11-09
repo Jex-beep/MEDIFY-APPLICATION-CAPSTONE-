@@ -51,7 +51,7 @@
     "server:install": "npm install --prefix server",
     "server:test": "npm test --prefix server",
     "db:start": "npx supabase start",
-    "db:verify": "docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/schema_verification.sql",
+    "db:verify": "docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/schema_verification.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/companions_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/companions_verification_2.sql",
     "db:seed": "docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/seed.sql",
     "test:int": "jest -c jest.integration.config.js --runInBand"
   },
@@ -68,6 +68,7 @@
       "!src/lib/supabase/client.ts",
       "!src/lib/supabase/session-storage*.ts",
       "!src/data/supabase/supabase-gateway.ts",
+      "!src/data/supabase/supabase-companion-gateway.ts",
       "!src/data/supabase/index.ts",
       "!src/data/auth/supabase-auth-repository.ts"
     ],

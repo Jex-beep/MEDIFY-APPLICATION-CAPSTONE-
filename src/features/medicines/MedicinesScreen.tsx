@@ -6,6 +6,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
+import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
+import { useCompanions } from '@/features/companions/use-companions';
 import { repositories } from '@/data';
 import type { Medicine } from '@/data/types';
 import { nextDoseAt } from '@/domain/regimen';
@@ -51,6 +53,9 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
   const [stopError, setStopError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const { status, medicines, now } = list;
+  // "Visible to your companion" only while one is active and can actually see (it-4 D12).
+  const { myCompanion } = useCompanions().overview;
+  const isVisibleToCompanion = myCompanion?.status === 'active' && myCompanion.isCounterpartActive;
 
   // The form returns here with ?notice=…&id=… (D8). Show it once (adjusting state during
   // render, as React recommends for derived updates), then clear the URL in an effect.
@@ -126,6 +131,7 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
         medicines={medicines}
         now={now}
         isWide={isWide}
+        isVisibleToCompanion={isVisibleToCompanion}
         pendingId={list.pendingId}
         onEdit={goToEdit}
         onStop={(medicine) => {
@@ -147,6 +153,7 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
           hasAddButton={medicines.length > 0}
         />
         {!isBackdrop && <AccountStatusBanner />}
+        {!isBackdrop && <CompanionAlertBanner />}
         {banner && !isBackdrop && (
           <Banner key={banner} message={banner} onDismiss={() => setBanner(null)} />
         )}

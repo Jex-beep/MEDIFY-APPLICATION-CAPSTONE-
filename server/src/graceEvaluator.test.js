@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest'
 import { DEFAULT_TIMING } from './config/timing.js'
 import {
   alertStageDue,
-  buildAlertPayload,
   escalationDeadline,
   graceDeadline,
   gracePeriodMinutes,
@@ -238,76 +237,5 @@ describe('isUnverified', () => {
   test('a windowed dose measures sync against the end of the window', () => {
     expect(isUnverified(windowDose(), T, at(200))).toBe(true)
     expect(isUnverified(windowDose(), T, at(310))).toBe(false)
-  })
-})
-
-describe('buildAlertPayload', () => {
-  const base = {
-    primaryUserDisplayName: 'Rosa',
-    medicationName: 'Metformin',
-    discloseMedicationName: false,
-    unverified: false,
-  }
-
-  test('the medication name is withheld by default', () => {
-    const payload = buildAlertPayload(base)
-
-    expect(payload.body).not.toMatch(/metformin/i)
-    expect(payload.data.medicationName).toBeUndefined()
-  })
-
-  test('the medication name appears only where the user enabled it', () => {
-    const payload = buildAlertPayload({ ...base, discloseMedicationName: true })
-
-    expect(payload.body).toMatch(/metformin/i)
-    expect(payload.data.medicationName).toBe('Metformin')
-  })
-
-  test('the payload never carries dosage or priority', () => {
-    // NFR-18: these are withheld whatever the settings say. Passing them in
-    // must not put them on the wire.
-    const payload = buildAlertPayload({
-      ...base,
-      discloseMedicationName: true,
-      dosage: '500 mg',
-      priority: 'high',
-    })
-
-    const serialised = JSON.stringify(payload)
-    expect(serialised).not.toMatch(/500 mg/)
-    expect(serialised).not.toMatch(/priority/i)
-  })
-
-  test('the alert identifies the primary user', () => {
-    expect(buildAlertPayload(base).body).toMatch(/rosa/i)
-  })
-
-  test('an unverified alert says the dose could not be verified, not that it was missed', () => {
-    const payload = buildAlertPayload({ ...base, unverified: true })
-
-    expect(payload.body).toMatch(/could not verify/i)
-    expect(payload.data.unverified).toBe(true)
-  })
-
-  test('a verified alert states the dose was not confirmed', () => {
-    const payload = buildAlertPayload(base)
-
-    expect(payload.body).toMatch(/has not confirmed/i)
-    expect(payload.data.unverified).toBe(false)
-  })
-
-  test('a disclosure flag that is merely truthy does not release the name', () => {
-    // The check is strict on purpose: a string "false" out of a JSON column
-    // must not be read as consent to disclose.
-    const payload = buildAlertPayload({ ...base, discloseMedicationName: 'false' })
-
-    expect(payload.body).not.toMatch(/metformin/i)
-  })
-
-  test('a missing display name still produces a usable alert', () => {
-    const payload = buildAlertPayload({ ...base, primaryUserDisplayName: null })
-
-    expect(payload.body.length).toBeGreaterThan(0)
-    expect(payload.body).toMatch(/check in/i)
   })
 })

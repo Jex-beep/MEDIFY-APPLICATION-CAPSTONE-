@@ -1,4 +1,11 @@
 import type {
+  CompanionErrorCode,
+  CompanionOverview,
+  Notice,
+  Pairing,
+  PersonView,
+} from './companion-types';
+import type {
   DayDoses,
   DoseView,
   Medicine,
@@ -41,8 +48,31 @@ export interface MedicineRepository {
   subscribe(listener: () => void): () => void;
 }
 
+/** Pairings and the view-only companion reads (it-4 D13). */
+export interface CompanionRepository {
+  overview(): Promise<CompanionOverview>;
+  invite(phone: string): Promise<Result<{ invitedPhone: string }, CompanionErrorCode>>;
+  respond(pairingId: string, accept: boolean): Promise<Result<null, CompanionErrorCode>>;
+  pause(id: string): Promise<Result<null, CompanionErrorCode>>;
+  resume(id: string): Promise<Result<null, CompanionErrorCode>>;
+  /** Primary user (or their request): ends it. Companion: steps back. */
+  end(pairing: Pairing): Promise<Result<null, CompanionErrorCode>>;
+  viewPerson(pairingId: string, day: Date): Promise<Result<PersonView, CompanionErrorCode>>;
+  subscribe(listener: () => void): () => void;
+}
+
+/** The in-app inbox (it-4 D6). */
+export interface NoticeRepository {
+  /** Newest 50, newest first. */
+  list(): Promise<Notice[]>;
+  markRead(ids: readonly string[]): Promise<void>;
+  subscribe(listener: () => void): () => void;
+}
+
 export interface Repositories {
   doses: DoseRepository;
   medicines: MedicineRepository;
+  companions: CompanionRepository;
+  notices: NoticeRepository;
   clock: Clock;
 }

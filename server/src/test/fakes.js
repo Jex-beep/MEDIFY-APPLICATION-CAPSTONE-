@@ -2,29 +2,53 @@
  * Fakes for the scheduler's collaborators.
  *
  * The repository fake keeps the same uniqueness guarantees as the real one —
- * a prompt claimed twice returns false, an alert stage claimed twice returns
- * null — because those constraints are the mechanism that stops the minute
+ * a prompt claimed twice returns false, an alert stage issued twice answers
+ * already_sent — because those constraints are the mechanism that stops the minute
  * cron from notifying people repeatedly. A fake that let duplicates through
  * would let the very bug it is meant to catch pass.
  */
 
 export function createFakeRepo({
   doses = [],
-  pairings = {},
   devices = {},
   timingRow = null,
+  issue = null,
 } = {}) {
   const claimedPrompts = new Set()
-  const claimedAlerts = new Set()
-  const alertRecords = []
+  const issuedStages = new Set()
+  const issueCalls = []
   const promptDelivery = []
-  const alertDelivery = []
   const missed = []
   const topUps = []
-  let alertSeq = 0
+
+  /**
+   * Plays issue_companion_alert. `issue(call)` may script a result (or throw); otherwise the
+   * fake issues once per (dose, stage) to companion "miguel", like the alerts unique key.
+   */
+  function defaultIssue({ doseId, stage, unverified }) {
+    const key = `${doseId}:${stage}`
+    if (issuedStages.has(key)) return { issued: false, reason: 'already_sent' }
+    issuedStages.add(key)
+    return {
+      issued: true,
+      alert_id: `alert-${issuedStages.size}`,
+      notice_id: `notice-${issuedStages.size}`,
+      companion_id: 'miguel',
+      payload: {
+        primary_name: 'Rosa',
+        medication_name: 'Metformin',
+        dosage: '500 mg',
+        scheduled_for: '2026-09-14T12:00:00.000Z',
+        schedule_kind: 'clock',
+        window_name: null,
+        stage,
+        unverified,
+      },
+    }
+  }
 
   return {
-    calls: { alertRecords, promptDelivery, alertDelivery, missed, topUps },
+    calls: { issueCalls, promptDelivery, missed, topUps },
 
     async readTimingRow() {
       return timingRow
@@ -38,27 +62,15 @@ export function createFakeRepo({
       return devices[accountId] ?? []
     },
 
-    async findActivePairing(primaryUserId) {
-      return pairings[primaryUserId] ?? null
-    },
-
     async claimPrompt(dose) {
       if (claimedPrompts.has(dose.id)) return false
       claimedPrompts.add(dose.id)
       return true
     },
 
-    async claimAlertStage({ dose, pairingId, stage, unverified, disclosedName }) {
-      const key = `${dose.id}:${stage}`
-      if (claimedAlerts.has(key)) return null
-      claimedAlerts.add(key)
-      const id = `alert-${++alertSeq}`
-      alertRecords.push({ id, doseId: dose.id, pairingId, stage, unverified, disclosedName })
-      return id
-    },
-
-    async markAlertDelivery(alertId, status) {
-      alertDelivery.push({ alertId, status })
+    async issueCompanionAlert(call, now) {
+      issueCalls.push({ ...call, now })
+      return issue ? issue(call) : defaultIssue(call)
     },
 
     async markPromptDelivery(doseEventId, status) {
@@ -110,7 +122,6 @@ export function makeSchedulerRow(overrides = {}) {
     status: 'pending',
     medication_name: 'Metformin',
     priority: 'high',
-    disclose_name_in_alerts: false,
     grace_starts_at: scheduledFor,
     grace_deadline: '2026-09-14T08:15:00.000Z',
     owner_display_name: 'Rosa',
@@ -118,6 +129,7 @@ export function makeSchedulerRow(overrides = {}) {
     owner_last_synced_at: null,
     prompt_sent: false,
     alert_stages_sent: 0,
+    has_alert_recipient: true,
     ...overrides,
   }
 }

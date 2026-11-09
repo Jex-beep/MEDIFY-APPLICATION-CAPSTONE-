@@ -91,4 +91,11 @@ describe('doseViewFromRow (plan D10)', () => {
   it('maps an as-needed medicine', () => {
     expect(doseViewFromRow(doseRow({ is_as_needed: true }))?.medication.regimenType).toBe('asNeeded');
   });
+
+  it('claims a late notice only on an explicit true (it-4 D12)', () => {
+    const late = { card_state: 'notConfirmed', status: 'missed' };
+    expect(doseViewFromRow(doseRow({ ...late, companion_will_hear_late: true }))?.companionWillHearLate).toBe(true);
+    expect(doseViewFromRow(doseRow({ ...late, companion_will_hear_late: false }))?.companionWillHearLate).toBeUndefined();
+    expect(doseViewFromRow(doseRow({ ...late, companion_will_hear_late: 'yes' }))?.companionWillHearLate).toBeUndefined();
+  });
 });

@@ -112,6 +112,8 @@ describe('MockDoseRepository confirm', () => {
     clock.set(at(8, 5));
     const result = await repo.confirm(`a1@${KEY}`, { late: true });
     expect(!result.ok && result.error.code).toBe('LATE_WINDOW_CLOSED');
+    // MDL01 never claims that a companion was told (it-4 C22).
+    expect(!result.ok && result.error.message).toBe('It is now too late to record this dose as taken.');
   });
 
   it('rejects a late confirmation while the same medicine is guarded', async () => {
@@ -222,8 +224,8 @@ describe('MockDoseRepository subscriptions and scenarios', () => {
   });
 
   it('loads the morning scenario with counters 8 / 2 / 0', async () => {
-    const clock = createScenarioClock(new Date());
-    const repo = MockDoseRepository.forScenario(clock, 'morning');
+    const clock = createScenarioClock(DAY, () => 0);
+    const repo = MockDoseRepository.forScenario(clock, 'morning', DAY);
     const day = await repo.getDay(clock.now());
     const states = day.doses.map((d) => d.state);
     expect(day.profile.displayName).toBe('Rosa');
@@ -234,8 +236,8 @@ describe('MockDoseRepository subscriptions and scenarios', () => {
   });
 
   it('loads the evening scenario with the expected states', async () => {
-    const clock = createScenarioClock(new Date());
-    const repo = MockDoseRepository.forScenario(clock, 'morning');
+    const clock = createScenarioClock(DAY, () => 0);
+    const repo = MockDoseRepository.forScenario(clock, 'morning', DAY);
     const listener = jest.fn();
     repo.subscribe(listener);
     repo.loadScenario('evening');
@@ -251,9 +253,32 @@ describe('MockDoseRepository subscriptions and scenarios', () => {
   });
 
   it('loads the empty scenario', async () => {
-    const clock = createScenarioClock(new Date());
-    const repo = MockDoseRepository.forScenario(clock, 'empty');
+    const clock = createScenarioClock(DAY, () => 0);
+    const repo = MockDoseRepository.forScenario(clock, 'empty', DAY);
     expect((await repo.getDay(clock.now())).doses).toEqual([]);
+  });
+
+  it('claims "your companion was told" only while a companion is active (it-4 D12)', async () => {
+    const clock = createScenarioClock(DAY, () => 0);
+    const evening = MockDoseRepository.forScenario(clock, 'evening', DAY);
+    const vitaminD = (await evening.getDay(clock.now())).doses.find((d) => d.medication.name === 'Vitamin D');
+    expect(vitaminD?.companionNotifiedAt).toEqual(at(7, 45));
+    expect(vitaminD?.companionWillHearLate).toBe(true);
+    // A custom store has no companion: no card may claim one.
+    const { clock: c2, repo } = setup();
+    c2.set(at(9));
+    const lonely = (await repo.getDay(at(9))).doses.filter((d) => d.state === 'notConfirmed');
+    expect(lonely.length).toBeGreaterThan(0);
+    expect(lonely.every((d) => d.companionNotifiedAt === undefined && !d.companionWillHearLate)).toBe(true);
+  });
+
+  it('loads the companions scenario: Rosa at 20:20 with Metformin not confirmed and told', async () => {
+    const clock = createScenarioClock(DAY, () => 0);
+    const repo = MockDoseRepository.forScenario(clock, 'companions', DAY);
+    const day = await repo.getDay(clock.now());
+    const metformin = day.doses.find((d) => d.medication.name === 'Metformin');
+    expect(metformin?.state).toBe('notConfirmed');
+    expect(metformin?.companionNotifiedAt).toBeDefined();
   });
 });
 

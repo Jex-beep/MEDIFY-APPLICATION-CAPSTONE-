@@ -13,9 +13,9 @@ import type {
 
 import type { StoreData } from './mock-store';
 
-export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines';
+export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines' | 'companions';
 
-export const SCENARIO_NAMES: readonly ScenarioName[] = ['morning', 'evening', 'empty', 'medicines'];
+export const SCENARIO_NAMES: readonly ScenarioName[] = ['morning', 'evening', 'empty', 'medicines', 'companions'];
 
 export function isScenarioName(value: unknown): value is ScenarioName {
   return typeof value === 'string' && (SCENARIO_NAMES as readonly string[]).includes(value);
@@ -205,6 +205,8 @@ const SPECS: Readonly<Record<ScenarioName, ScenarioSpec>> = {
   evening: EVENING,
   empty: EMPTY,
   medicines: MEDICINES,
+  // Rosa's evening at 20:20; the companion fixtures are in companion-scenarios.ts (it-4 D15).
+  companions: { ...EVENING, baseTime: '20:20' },
 };
 
 function buildMedicine(spec: MedicineSpec, day: Date): Medicine {

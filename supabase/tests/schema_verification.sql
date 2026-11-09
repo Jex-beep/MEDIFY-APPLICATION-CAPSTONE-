@@ -323,9 +323,11 @@ begin
   perform confirm_dose(v_dose);
   perform withdraw_dose(v_dose);
   reset role;
-  insert into pairings (primary_user_id, invited_email) values
-    ('11111111-1111-1111-1111-111111111111', 'miguel@example.com'),
-    ('11111111-1111-1111-1111-111111111111', 'miguel@example.com');
+  -- Iteration 4: invitations name a verified mobile number, one outstanding per primary user.
+  -- Rosa -> Miguel's number, and Tita -> a number that is not Miguel's.
+  insert into pairings (primary_user_id, invited_phone) values
+    ('11111111-1111-1111-1111-111111111111', '+639170000092'),
+    ('33333333-3333-3333-3333-333333333333', '+639170000099');
   insert into notification_dispatches (kind, account_id, reference_time)
   values ('due_dose', '11111111-1111-1111-1111-111111111111', now());
 end $$;
@@ -356,7 +358,7 @@ begin
   select count(*) into v_before from dose_events where owner_id = v_rosa;
 
   -- Miguel, with no relationship to Rosa, reads nothing of hers.
-  perform pg_temp.act_as(v_miguel, 'miguel@example.com');
+  perform pg_temp.act_as(v_miguel);
   if (select count(*) from medications where owner_id = v_rosa) <> 0
      or (select count(*) from dose_events where owner_id = v_rosa) <> 0
      or (select count(*) from v_day_doses where owner_id = v_rosa) <> 0
@@ -370,21 +372,24 @@ begin
   perform pg_temp.expect_no_write(format(
     'update pairings set primary_user_id = %L where id = %L', v_miguel, v_pair), 'invitee rewrites primary_user_id');
   perform pg_temp.expect_no_write(format(
-    'update pairings set invited_email = %L where id = %L', 'x@example.com', v_pair), 'invitee rewrites invited_email');
+    'update pairings set invited_phone = %L where id = %L', '+639170000098', v_pair), 'invitee rewrites invited_phone');
   perform pg_temp.expect_no_write(format(
     'update pairings set status = %L, companion_id = %L where id = %L', 'active', v_miguel, v_pair), 'invitee sets status');
   perform pg_temp.expect_no_write(format('delete from pairings where id = %L', v_pair), 'invitee deletes a pairing');
 
-  perform pg_temp.act_as(v_rosa, 'rosa@example.com');
+  perform pg_temp.act_as(v_rosa);
   perform pg_temp.expect_no_write(format(
     'update pairings set companion_id = %L where id = %L', v_miguel, v_pair), 'primary sets companion_id');
   perform pg_temp.expect_no_write(format('delete from pairings where id = %L', v_pair), 'primary deletes a pairing');
   perform pg_temp.expect_error(format(
-    'insert into pairings (primary_user_id, invited_email, status) values (%L, %L, %L)', v_rosa, 'a@example.com', 'active'),
+    'insert into pairings (primary_user_id, invited_phone, status) values (%L, %L, %L)', v_rosa, '+639170000097', 'active'),
     '42501', 'primary inserts an active pairing');
   perform pg_temp.expect_error(format(
-    'insert into pairings (primary_user_id, invited_email, companion_id) values (%L, %L, %L)', v_rosa, 'a@example.com', v_miguel),
+    'insert into pairings (primary_user_id, invited_phone, companion_id) values (%L, %L, %L)', v_rosa, '+639170000097', v_miguel),
     '42501', 'primary inserts a pairing naming a companion');
+  perform pg_temp.expect_error(format(
+    'insert into pairings (primary_user_id, invited_phone) values (%L, %L)', v_rosa, '+639170000097'),
+    '42501', 'primary inserts a plain invitation (RPC only)');
 
   -- dose_events: no client write of any kind.
   perform pg_temp.expect_no_write(format(
@@ -488,21 +493,25 @@ declare
   r        pairings;
 begin
   raise notice '--- pairings ---';
-  select id into v_pair from pairings where primary_user_id = v_rosa order by id limit 1;
-  select id into v_other from pairings where primary_user_id = v_rosa and id <> v_pair limit 1;
+  select id into v_pair from pairings where primary_user_id = v_rosa and status = 'invited';
+  select id into v_other from pairings
+   where primary_user_id = '33333333-3333-3333-3333-333333333333' and status = 'invited';
 
-  perform pg_temp.act_as('33333333-3333-3333-3333-333333333333', 'tita@example.com');
-  perform pg_temp.expect_error(format('select accept_pairing(%L)', v_other), 'MDP01', 'accept by another account');
+  -- Tita's verified number is not the one Rosa invited; Miguel's is not the one Tita invited.
+  perform pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+  perform pg_temp.expect_error(format('select accept_pairing(%L)', v_pair), 'MDP01', 'accept by another account');
+  perform pg_temp.act_as(v_miguel);
+  perform pg_temp.expect_error(format('select accept_pairing(%L)', v_other), 'MDP01', 'accept a request to another number');
 
-  perform pg_temp.act_as(v_miguel, 'miguel@example.com');
+  -- Accepted on Miguel's verified phone alone: the JWT carries no email claim.
   r := accept_pairing(v_pair);
   if r.status <> 'active' or r.companion_id <> v_miguel or r.responded_at is null
-     or r.primary_user_id <> v_rosa or r.invited_email <> 'miguel@example.com' then
+     or r.active_since is null or r.primary_user_id <> v_rosa or r.invited_phone <> '+639170000092' then
     raise exception 'FAIL FR-23: accept_pairing gave %', r;
   end if;
-  raise notice 'PASS FR-23: accept_pairing changes only companion_id, status, responded_at';
+  raise notice 'PASS FR-23: accept_pairing by verified phone changes only companion_id, status, responded_at, active_since';
 
-  perform pg_temp.act_as(v_rosa, 'rosa@example.com');
+  perform pg_temp.act_as(v_rosa);
   r := set_pairing_status(v_pair, 'paused');
   if r.status <> 'paused' or r.paused_at is null then
     raise exception 'FAIL FR-24: pause gave %', r;
