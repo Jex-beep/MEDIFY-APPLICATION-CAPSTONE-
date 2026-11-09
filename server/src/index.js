@@ -1,0 +1,62 @@
+import { createApp } from './app.js'
+import { createAlertDispatcher } from './alertDispatcher.js'
+import { createLowStockDispatcher } from './lowStockDispatcher.js'
+import { createPromptDispatcher } from './promptDispatcher.js'
+import { createScheduler } from './scheduler.js'
+import { createTimingLoader } from './config/timing.js'
+import { readEnv } from './config/env.js'
+import { createRepository } from './db/repository.js'
+import { createTransport } from './transport/pushTransport.js'
+
+/**
+ * Composition root. Everything above this file takes its collaborators as
+ * arguments, which is what lets the whole pipeline be tested without a
+ * database or a push credential.
+ */
+async function main() {
+  const config = readEnv()
+  if (!config.ok) {
+    console.error(config.message)
+    process.exit(1)
+  }
+  const env = config.env
+
+  const repo = createRepository(env)
+  const transport = createTransport(env.pushDriver)
+
+  const timingLoader = createTimingLoader(() => repo.readTimingRow(), {
+    onError: (error) =>
+      console.error(`[timing] falling back to defaults: ${error.message}`),
+  })
+  const timing = await timingLoader.load()
+
+  const scheduler = createScheduler({
+    repo,
+    timing,
+    promptDispatcher: createPromptDispatcher({ repo, transport }),
+    alertDispatcher: createAlertDispatcher({ repo, transport, timing }),
+    lowStockDispatcher: createLowStockDispatcher({ repo, transport, timing }),
+  })
+
+  scheduler.start(env.cronExpression)
+
+  const app = createApp({ scheduler })
+  const server = app.listen(env.port, () => {
+    console.info(
+      `[medify] scheduler listening on :${env.port}, push driver "${transport.name}"`,
+    )
+  })
+
+  const shutdown = (signal) => {
+    console.info(`[medify] ${signal} received, shutting down`)
+    scheduler.stop()
+    server.close(() => process.exit(0))
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
+}
+
+main().catch((error) => {
+  console.error(`[medify] failed to start: ${error.message}`)
+  process.exit(1)
+})

@@ -5,7 +5,7 @@ import { NoticeBox } from '@/components/ui/NoticeBox';
 import { RadioGroup, type RadioOption } from '@/components/ui/RadioGroup';
 import { TextField } from '@/components/ui/TextField';
 import type { MealRelation } from '@/data/types';
-import { findDuplicate, type ValidationContext } from '@/domain/medicine-validation';
+import { duplicateFor, type ValidationContext } from '@/domain/medicine-validation';
 import { spacing } from '@/theme';
 
 import type { StepProps } from './step-props';
@@ -20,7 +20,7 @@ type StepDetailsProps = StepProps & { ctx: ValidationContext };
 
 /** Step 1, "What you take" (152, 176). */
 export function StepDetails({ draft, errors, dispatch, fieldRef, ctx }: StepDetailsProps) {
-  const duplicate = ctx.mode === 'add' ? findDuplicate(draft.name, ctx.existing) : undefined;
+  const duplicate = duplicateFor(draft.name, ctx);
   return (
     <View style={styles.step}>
       <TextField

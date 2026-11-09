@@ -1,0 +1,69 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import type { Result } from '@/data/types';
+import type { AuthErrorCode, AuthSession } from '@/data/auth/auth-repository';
+
+import { SignInScreen } from './SignInScreen';
+import { AuthContext, type AuthContextValue } from './use-auth';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('react-native-safe-area-context', () =>
+  jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
+type SignIn = AuthContextValue['signIn'];
+
+async function renderWith(signIn: SignIn) {
+  const value = {
+    status: 'signedOut',
+    profile: null,
+    needsWelcome: false,
+    pendingPhone: null,
+    pendingName: null,
+    isStatusPromptDismissed: false,
+    signIn,
+    setPendingPhone: jest.fn(),
+    resendCode: jest.fn(),
+  } as unknown as AuthContextValue;
+  await render(
+    <AuthContext.Provider value={value}>
+      <SignInScreen />
+    </AuthContext.Provider>,
+  );
+}
+
+const fail = (code: AuthErrorCode): Result<AuthSession, AuthErrorCode> => ({ ok: false, error: { code, message: code } });
+
+describe('SignInScreen (plan D13)', () => {
+  it('an empty submit shows field errors and makes no call', async () => {
+    const signIn = jest.fn();
+    await renderWith(signIn);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByText('Enter your mobile number.')).toBeTruthy();
+    expect(screen.getByText('Enter your password.')).toBeTruthy();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it('shows the credentials box for INVALID_CREDENTIALS', async () => {
+    const signIn = jest.fn(async () => fail('INVALID_CREDENTIALS'));
+    await renderWith(signIn);
+    await fireEvent.changeText(screen.getByLabelText('Mobile number'), '0917 000 0001');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong-password');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ phone: '+639170000001', password: 'wrong-password' }));
+    expect(screen.getByText('Those details do not match an account.')).toBeTruthy();
+    expect(screen.getByText('Check the number and try the password again.')).toBeTruthy();
+  });
+
+  it('a double tap makes one call', async () => {
+    const answer: Result<AuthSession, AuthErrorCode> = { ok: true, data: { userId: 'u' } };
+    // The request takes a moment, so both taps land before it answers.
+    const signIn = jest.fn(() => new Promise<Result<AuthSession, AuthErrorCode>>((r) => setTimeout(() => r(answer), 50)));
+    await renderWith(signIn);
+    await fireEvent.changeText(screen.getByLabelText('Mobile number'), '09170000001');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'medify-demo');
+    const button = screen.getByRole('button', { name: 'Sign in' });
+    await Promise.all([fireEvent.press(button), fireEvent.press(button)]);
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+});

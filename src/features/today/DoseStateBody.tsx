@@ -148,7 +148,11 @@ export function DoseStateBody({ dose, actions }: DoseStateBodyProps) {
         <View style={styles.stack}>
           <CheckLine text={`Taken at ${logged}`} tone="lateStrong" />
           <Chip label="Confirmed late" tone="late" isOutlined />
-          <AppText tone="lateStrong">Your companion had already been told.</AppText>
+          <AppText tone="lateStrong">
+            {dose.companionNotifiedAt
+              ? 'Your companion had already been told.'
+              : 'This dose was confirmed after its time had passed.'}
+          </AppText>
         </View>
       );
   }

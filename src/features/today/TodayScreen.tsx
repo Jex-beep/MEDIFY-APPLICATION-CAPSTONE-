@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
+import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
 import type { DoseView } from '@/data/types';
 import {
   buildTodayView,
@@ -38,6 +40,8 @@ export function TodayScreen() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  /** A write that succeeded but could not be read back (review round 2). */
+  const [notice, setNotice] = useState<string | null>(null);
   // Blocks a second submit before the busy state has re-rendered (double tap, D6).
   const isSubmitting = useRef(false);
   const isUndoing = useRef(false);
@@ -59,7 +63,10 @@ export function TodayScreen() {
       const result =
         kind === 'skip' ? await today.skip(dose.id) : await today.confirm(dose.id, kind === 'confirmLate');
       if (result.ok) setDialog(null);
-      else setDialogError(result.error.message);
+      else if (result.error.code === 'RECORDED_NOT_REFRESHED') {
+        setDialog(null);
+        setNotice(result.error.message);
+      } else setDialogError(result.error.message);
     } catch {
       setDialogError(UNEXPECTED_ERROR);
     } finally {
@@ -74,7 +81,8 @@ export function TodayScreen() {
     setActionError(null);
     try {
       const result = await today.withdraw(dose.id);
-      if (!result.ok) setActionError(result.error.message);
+      if (!result.ok && result.error.code === 'RECORDED_NOT_REFRESHED') setNotice(result.error.message);
+      else if (!result.ok) setActionError(result.error.message);
     } catch {
       setActionError(UNEXPECTED_ERROR);
     } finally {
@@ -121,6 +129,7 @@ export function TodayScreen() {
       <View style={[styles.content, isOverview && isWide && styles.contentWide]}>
         <View style={styles.top}>
           <TodayHeader displayName={day.profile.displayName} date={now} />
+          <AccountStatusBanner />
           {day.doses.length > 0 && (
             <StatusCounters
               counts={countByBucket(day.doses)}
@@ -130,6 +139,7 @@ export function TodayScreen() {
             />
           )}
         </View>
+        {notice && <Banner key={notice} message={notice} onDismiss={() => setNotice(null)} />}
         {actionError && <ActionError message={actionError} />}
         {day.doses.length === 0 ? (
           <EmptyToday />

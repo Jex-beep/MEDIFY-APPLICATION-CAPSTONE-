@@ -2,4 +2,4 @@
 const { defineConfig, globalIgnores } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
 
-module.exports = defineConfig([expoConfig, globalIgnores(['dist/*', 'coverage/*'])]);
+module.exports = defineConfig([expoConfig, globalIgnores(['dist/*', 'coverage/*', 'server/**', 'supabase/**'])]);

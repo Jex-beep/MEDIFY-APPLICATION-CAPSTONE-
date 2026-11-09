@@ -53,6 +53,11 @@ export interface GeneratedDay {
   schedules: DoseSchedule[];
   /** When the version starts on this day, doses that end before it are hidden (D3a). */
   cutoff: Date | null;
+  /**
+   * The stop that Start again ended, when the cutoff comes from a restart (D16). A dose before
+   * the cutoff whose grace ended before this stop was missed, not stopped, so it stays shown.
+   */
+  resumedAfterStopAt: Date | null;
 }
 
 /**
@@ -120,6 +125,8 @@ export function generateDay(medicine: Medicine, day: Date): GeneratedDay | null 
     medication: resolvedMedication(medicine, version, day),
     schedules: schedulesFor(medicine, version, day),
     cutoff: startsToday ? effectiveFrom : null,
+    resumedAfterStopAt:
+      startsToday && version.resumedAfterStopAt ? new Date(version.resumedAfterStopAt) : null,
   };
 }
 
@@ -138,7 +145,8 @@ export interface CandidateDose {
 
 /**
  * Which generated doses appear on `day` (D3, safety-critical). A dose with an event is always
- * shown. Otherwise: not an as-needed medicine; not before the version's activation cutoff;
+ * shown. Otherwise: not an as-needed medicine; not before the version's activation cutoff
+ * (unless a restart's cutoff and the dose was already missed before the stop, D16);
  * not after a stop (on the stop day only doses whose grace ended before the stop remain).
  */
 export function filterDosesForDay<T extends CandidateDose>(
@@ -147,12 +155,17 @@ export function filterDosesForDay<T extends CandidateDose>(
   day: Date,
   doses: readonly T[],
 ): T[] {
-  const { medication, cutoff } = generated;
+  const { medication, cutoff, resumedAfterStopAt } = generated;
   const stoppedAt = medicine.stoppedAt ? new Date(medicine.stoppedAt) : null;
+  const wasMissedBeforeStop = (dose: T) =>
+    resumedAfterStopAt !== null &&
+    graceEndsAt(dose.schedule, day, medication.priority).getTime() <= resumedAfterStopAt.getTime();
   return doses.filter((dose) => {
     if (dose.hasEvent) return true;
     if (medication.isAsNeeded) return false;
-    if (cutoff && doseReferenceTime(dose.schedule, day).getTime() < cutoff.getTime()) return false;
+    if (cutoff && doseReferenceTime(dose.schedule, day).getTime() < cutoff.getTime()) {
+      return wasMissedBeforeStop(dose);
+    }
     if (stoppedAt) {
       if (stoppedAt.getTime() < startOfDay(day).getTime()) return false;
       if (stoppedAt.getTime() < endOfDay(day).getTime()) {

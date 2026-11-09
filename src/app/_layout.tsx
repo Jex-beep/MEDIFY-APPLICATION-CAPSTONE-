@@ -8,6 +8,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { dataSource } from '@/data';
+import { AccountUnavailableScreen } from '@/features/auth/AccountUnavailableScreen';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { ConfigErrorScreen } from '@/features/auth/ConfigErrorScreen';
+import { useAuth } from '@/features/auth/use-auth';
 import { palette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -24,13 +29,15 @@ const navigationTheme: Theme = {
   },
 };
 
-export default function RootLayout() {
-  const [isLoaded, error] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
-  const isReady = isLoaded || error !== null;
+/**
+ * Route guarding (plan D11) with Stack.Protected and SDK 58 `redirectTo`. Each screen exists in
+ * exactly one group. A guard turning false also removes that group's history, so browser Back
+ * after sign-out cannot show data.
+ */
+function RootStack({ isFontsReady }: { isFontsReady: boolean }) {
+  const { status, needsWelcome } = useAuth();
+  const isSignedIn = status === 'signedIn';
+  const isReady = isFontsReady && status !== 'loading';
 
   useEffect(() => {
     // If the fonts fail, the app still starts with system fonts.
@@ -38,14 +45,53 @@ export default function RootLayout() {
   }, [isReady]);
 
   if (!isReady) return null;
+  if (status === 'unavailable') return <AccountUnavailableScreen />;
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected
+        guard={isSignedIn && !needsWelcome}
+        redirectTo={isSignedIn ? '/welcome' : '/sign-in'}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="account" />
+      </Stack.Protected>
+      <Stack.Protected guard={isSignedIn && needsWelcome} redirectTo={isSignedIn ? '/' : '/sign-in'}>
+        <Stack.Screen name="welcome" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'signedOut'} redirectTo={needsWelcome ? '/welcome' : '/'}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  const [isLoaded, error] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+  const isFontsReady = isLoaded || error !== null;
+  const isMisconfigured = dataSource === 'misconfigured';
+
+  useEffect(() => {
+    if (isMisconfigured && isFontsReady) SplashScreen.hide();
+  }, [isMisconfigured, isFontsReady]);
+
+  if (isMisconfigured) {
+    return (
+      <SafeAreaProvider>
+        <ConfigErrorScreen />
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
       <ThemeProvider value={navigationTheme}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="account" />
-        </Stack>
+        <AuthProvider>
+          <RootStack isFontsReady={isFontsReady} />
+        </AuthProvider>
         <StatusBar style="dark" />
       </ThemeProvider>
     </SafeAreaProvider>

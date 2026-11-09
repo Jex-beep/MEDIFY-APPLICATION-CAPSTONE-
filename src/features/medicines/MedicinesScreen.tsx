@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
+import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
 import { repositories } from '@/data';
 import type { Medicine } from '@/data/types';
 import { nextDoseAt } from '@/domain/regimen';
@@ -18,6 +19,8 @@ import {
   addedMessage,
   isFormNotice,
   isMedicineId,
+  isSavedNotRefreshedNotice,
+  SAVED_NOT_REFRESHED_MESSAGE,
   startedMessage,
   stoppedMessage,
   updatedMessage,
@@ -55,11 +58,14 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
   const hasParams = notice !== undefined || id !== undefined;
   const noticeMedicine =
     isFormNotice(notice) && isMedicineId(id) ? medicines.find((m) => m.id === id) : undefined;
-  const noticeKey = noticeMedicine ? `${notice}:${id}` : null;
+  const isSavedNotRefreshed = isSavedNotRefreshedNotice(notice);
+  const noticeKey = noticeMedicine ? `${notice}:${id}` : isSavedNotRefreshed ? 'savedNotRefreshed' : null;
   const [shownNotice, setShownNotice] = useState<string | null>(null);
   if (!isBackdrop && status === 'ready' && noticeKey !== shownNotice) {
     setShownNotice(noticeKey);
-    if (noticeMedicine && notice === 'added') {
+    if (isSavedNotRefreshed) {
+      setBanner(SAVED_NOT_REFRESHED_MESSAGE);
+    } else if (noticeMedicine && notice === 'added') {
       const at = repositories.clock.now();
       setAddedText(addedMessage(noticeMedicine, nextDoseAt(noticeMedicine, at), at));
     } else if (noticeMedicine) {
@@ -67,7 +73,8 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
     }
   }
   // Clear only once shown (the list may still be catching up with a save) or when invalid.
-  const isInvalid = hasParams && !(isFormNotice(notice) && isMedicineId(id));
+  const isInvalid =
+    hasParams && !(isFormNotice(notice) && isMedicineId(id)) && !isSavedNotRefreshed;
   const isShown = noticeKey !== null && shownNotice === noticeKey;
   useEffect(() => {
     if (isBackdrop || status !== 'ready' || !(isInvalid || isShown)) return;
@@ -79,6 +86,11 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
     setStopError(null);
     try {
       const result = await list.stop(stopTarget.id);
+      if (!result.ok && result.error.code === 'SAVED_NOT_REFRESHED') {
+        // Stopped on the server; only the read-back failed. Close the dialog (review round 2).
+        setStopTarget(null);
+        return setBanner(result.error.message);
+      }
       if (!result.ok) return setStopError(result.error.message);
       setStopTarget(null);
       setBanner(stoppedMessage(result.data.name));
@@ -92,6 +104,9 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
     setActionError(null);
     try {
       const result = await list.start(medicine.id);
+      if (!result.ok && result.error.code === 'SAVED_NOT_REFRESHED') {
+        return setBanner(result.error.message);
+      }
       if (!result.ok) return setActionError(result.error.message);
       const at = repositories.clock.now();
       setBanner(startedMessage(result.data.name, nextDoseAt(result.data, at), at));
@@ -131,6 +146,7 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
           onAdd={goToAdd}
           hasAddButton={medicines.length > 0}
         />
+        {!isBackdrop && <AccountStatusBanner />}
         {banner && !isBackdrop && (
           <Banner key={banner} message={banner} onDismiss={() => setBanner(null)} />
         )}

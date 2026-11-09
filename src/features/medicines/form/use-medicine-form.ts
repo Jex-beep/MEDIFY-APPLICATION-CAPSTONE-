@@ -12,6 +12,8 @@ import {
   type ValidationContext,
 } from '@/domain/medicine-validation';
 
+import { SAVED_NOT_REFRESHED_NOTICE } from '../medicine-copy';
+
 import { formReducer, initialFormState, type FormAction, type FormState } from './form-reducer';
 
 export type FormMode = { kind: 'add' } | { kind: 'edit'; id: string };
@@ -43,7 +45,7 @@ export interface UseMedicineFormResult {
 }
 
 /** Leaves the form for the list (pops back to it, or replaces this screen if it is not there). */
-export function leaveForm(params?: { notice: string; id: string }): void {
+export function leaveForm(params?: { notice: string; id?: string }): void {
   router.dismissTo(params ? { pathname: '/medicines', params } : '/medicines');
 }
 
@@ -63,6 +65,7 @@ export function useMedicineForm(mode: FormMode): UseMedicineFormResult {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const fields = useRef(new Map<string, Focusable>());
   const isSubmitting = useRef(false);
+  const isSaved = useRef(false);
   const editId = mode.kind === 'edit' ? mode.id : null;
 
   useEffect(() => {
@@ -111,6 +114,8 @@ export function useMedicineForm(mode: FormMode): UseMedicineFormResult {
 
   const contextFor = (list: readonly Medicine[]): ValidationContext => ({
     mode: mode.kind,
+    currentId: editId ?? undefined,
+    originalName: original?.name,
     existing: list.map((m) => ({
       id: m.id,
       name: m.name,
@@ -173,6 +178,14 @@ export function useMedicineForm(mode: FormMode): UseMedicineFormResult {
       const input = inputFromDraft(draft);
       const result =
         editId !== null ? await repo.update(editId, input) : await repo.create(input);
+      if (!result.ok && result.error.code === 'SAVED_NOT_REFRESHED') {
+        // Saved on the server, but the answer was lost. Leave at once and stay locked: a second
+        // Save would create a duplicate medicine (review round 2).
+        isSaved.current = true;
+        AccessibilityInfo.announceForAccessibility(result.error.message);
+        leaveForm({ notice: SAVED_NOT_REFRESHED_NOTICE });
+        return;
+      }
       if (!result.ok) {
         setSubmitError(result.error.message);
         return;
@@ -183,12 +196,17 @@ export function useMedicineForm(mode: FormMode): UseMedicineFormResult {
         : result.data.changesStartTomorrow
           ? 'updatedTomorrow'
           : 'updated';
+      // Fail-safe: stay locked even if dismissTo does not unmount this form (review round 2).
+      isSaved.current = true;
       leaveForm({ notice, id: result.data.medicine.id });
     } catch {
       setSubmitError(SAVE_ERROR);
     } finally {
-      isSubmitting.current = false;
-      setIsBusy(false);
+      // Once saved, the form never becomes submittable again.
+      if (!isSaved.current) {
+        isSubmitting.current = false;
+        setIsBusy(false);
+      }
     }
   };
 

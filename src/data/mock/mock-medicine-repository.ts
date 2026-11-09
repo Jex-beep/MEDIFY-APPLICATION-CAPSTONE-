@@ -6,6 +6,7 @@ import {
   stopMedicine,
   type IdFactory,
 } from '@/domain/medicine-change';
+import { sortMedicines } from '@/domain/medicine-sort';
 import { validateMedicineInput } from '@/domain/medicine-validation';
 import { nextDoseAt } from '@/domain/regimen';
 
@@ -31,12 +32,6 @@ function fail<T>(code: MedicineErrorCode, message: string): MedicineResult<T> {
   return { ok: false, error: { code, message } };
 }
 
-function byName(a: Medicine, b: Medicine): number {
-  const x = a.name.toLowerCase();
-  const y = b.name.toLowerCase();
-  return x < y ? -1 : x > y ? 1 : 0;
-}
-
 /**
  * In-memory stand-in for the medicines API (D6). Re-validates each write like a server would,
  * and shares its store with the dose repository, so Today updates at once.
@@ -53,10 +48,7 @@ export class MockMedicineRepository implements MedicineRepository {
 
   async list(): Promise<Medicine[]> {
     await Promise.resolve();
-    const { medicines } = this.store.get();
-    const active = medicines.filter((m) => m.stoppedAt === null).sort(byName);
-    const stopped = medicines.filter((m) => m.stoppedAt !== null).sort(byName);
-    return [...active, ...stopped];
+    return sortMedicines(this.store.get().medicines);
   }
 
   async get(id: string): Promise<Medicine | null> {

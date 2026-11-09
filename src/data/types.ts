@@ -102,7 +102,16 @@ export type DoseErrorCode =
   | 'NOT_OPEN_YET'
   | 'LATE_WINDOW_CLOSED'
   | 'UNDO_EXPIRED'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  /** The server could not be reached (D12). For a write, the outcome is unknown. */
+  | 'NETWORK'
+  /** The session has ended (D12). */
+  | 'SIGNED_OUT'
+  /**
+   * The write succeeded but its result could not be read back. Never offer a retry: close the
+   * dialog and say so (review round 2).
+   */
+  | 'RECORDED_NOT_REFRESHED';
 
 export type Result<T, C extends string = DoseErrorCode> =
   | { ok: true; data: T }
@@ -143,6 +152,11 @@ export interface RegimenVersion {
   effectiveFrom: string;
   priority: Priority;
   regimen: Regimen;
+  /**
+   * Set by Start again to the stop time it ended (D16). A no-event dose before the restart is
+   * still shown when its grace ended before the stop: it was missed, not skipped by the stop.
+   */
+  resumedAfterStopAt?: string;
 }
 
 export interface Medicine {
@@ -171,7 +185,19 @@ export interface MedicineInput {
   regimen: Regimen;
 }
 
-export type MedicineErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'ALREADY_STOPPED' | 'NOT_STOPPED';
+export type MedicineErrorCode =
+  | 'VALIDATION'
+  | 'NOT_FOUND'
+  | 'ALREADY_STOPPED'
+  | 'NOT_STOPPED'
+  | 'NETWORK'
+  | 'SIGNED_OUT'
+  /**
+   * Saved (or stopped / started) on the server, but the answer could not be read back. The
+   * form or dialog must close and never become submittable again: a second create would add a
+   * duplicate medicine (review round 2).
+   */
+  | 'SAVED_NOT_REFRESHED';
 
 export interface SaveOutcome {
   medicine: Medicine;

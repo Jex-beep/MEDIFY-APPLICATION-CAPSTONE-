@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/shell/AppHeader';
 import { NAV_ITEMS } from '@/components/shell/nav-items';
 import { TabButton } from '@/components/shell/TabButton';
+import { AccountStatusDialog } from '@/features/auth/AccountStatusDialog';
 import { useLayout } from '@/hooks/use-layout';
 import { palette, spacing } from '@/theme';
 
@@ -27,6 +28,7 @@ export default function TabsLayout() {
           {triggers}
         </TabList>
         <TabSlot style={styles.slot} />
+        <AccountStatusDialog />
       </Tabs>
     );
   }
@@ -40,6 +42,7 @@ export default function TabsLayout() {
         accessibilityRole="tablist">
         {triggers}
       </TabList>
+      <AccountStatusDialog />
     </Tabs>
   );
 }

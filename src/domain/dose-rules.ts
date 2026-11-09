@@ -184,7 +184,13 @@ export function deriveState(input: DeriveStateInput): DerivedDose {
       case 'skipped':
         return { ...base, state: 'skipped', loggedAt: recordedAt };
       case 'confirmedLate':
-        return { ...base, state: 'confirmedLate', loggedAt: recordedAt };
+        // The mock assumes the companion was told when grace ended (as for notConfirmed).
+        return {
+          ...base,
+          state: 'confirmedLate',
+          loggedAt: recordedAt,
+          companionNotifiedAt: base.graceEndsAt,
+        };
       case 'notConfirmed':
         return {
           ...base,

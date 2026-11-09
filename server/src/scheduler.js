@@ -1,0 +1,144 @@
+import cron from 'node-cron'
+
+import { graceDeadline } from './graceEvaluator.js'
+
+/** Doses are topped up to the horizon at most this often (C7). */
+export const TOP_UP_INTERVAL_MS = 60 * 60 * 1000
+
+/**
+ * The single entry point for all time-dependent work (NFR-11, NFR-14).
+ *
+ * One cron-driven job, firing each minute. Grace-period evaluation and prompt
+ * dispatch happen here and nowhere else, so neither depends on the primary
+ * user's device being awake, connected or in use — a phone that is switched off
+ * cannot suppress an alert to their companion.
+ *
+ * A pass is never allowed to overlap itself: if one run is still working when
+ * the next tick arrives, the tick is dropped. A slow database would otherwise
+ * stack passes until they contend with each other.
+ */
+export function createScheduler({
+  repo,
+  timing,
+  promptDispatcher,
+  alertDispatcher,
+  lowStockDispatcher,
+  logger = console,
+  clock = () => new Date(),
+}) {
+  let running = false
+  let task = null
+  let lastResult = null
+  let lastTopUpAt = null
+
+  /**
+   * Keeps every active account's doses materialised to the horizon, so a user
+   * who never edits a medicine keeps getting prompts and alerts (C7). At most
+   * hourly; a failure is logged and retried on the next pass, never thrown.
+   */
+  async function topUpIfDue(now) {
+    if (lastTopUpAt && now.getTime() - lastTopUpAt.getTime() < TOP_UP_INTERVAL_MS) return null
+    try {
+      const inserted = await repo.topUpDoseEvents()
+      lastTopUpAt = now
+      return inserted
+    } catch (error) {
+      logger.error(`[scheduler] dose top-up failed: ${error.message}`)
+      return null
+    }
+  }
+
+  async function runOnce() {
+    if (running) {
+      logger.warn('[scheduler] previous pass still running, skipping this tick')
+      return { skipped: true }
+    }
+
+    running = true
+    const startedAt = clock()
+
+    try {
+      const doses = await repo.findDueDoses(startedAt)
+
+      const prompts = await promptDispatcher.dispatch(doses, startedAt)
+      const alerts = await alertDispatcher.dispatch(doses, startedAt)
+
+      // Supply warnings are independent of any dose, so they read their own
+      // set. Kept inside the same pass so there is still exactly one place
+      // time-dependent work happens (NFR-11).
+      const lowStock = lowStockDispatcher
+        ? await lowStockDispatcher.dispatch(startedAt)
+        : { sent: 0, deferred: 0, failed: 0 }
+
+      // Record what is now definitively late. This changes no alerting — that
+      // has already happened — but it lets the day's list say so plainly.
+      const overdue = doses
+        .filter(
+          (row) =>
+            row.status === 'pending' &&
+            startedAt >= graceDeadline(toDose(row), timing),
+        )
+        .map((row) => row.id)
+      const missed = await repo.markMissed(overdue)
+
+      // After the time-critical work, so a slow top-up never delays an alert.
+      const toppedUp = await topUpIfDue(startedAt)
+
+      const finishedAt = clock()
+      lastResult = {
+        startedAt: startedAt.toISOString(),
+        durationMs: finishedAt.getTime() - startedAt.getTime(),
+        examined: doses.length,
+        prompts,
+        alerts,
+        lowStock,
+        missed,
+        toppedUp,
+      }
+
+      if (prompts.sent || alerts.sent || lowStock.sent || missed) {
+        logger.info(
+          `[scheduler] examined ${doses.length}, prompts ${prompts.sent}, ` +
+            `alerts ${alerts.sent} (${alerts.escalated} escalated), ` +
+            `refill warnings ${lowStock.sent}, missed ${missed}`,
+        )
+      }
+
+      return lastResult
+    } catch (error) {
+      // A failed pass must not kill the scheduler. The next tick tries again,
+      // and nothing has been lost: no dispatch is claimed unless it succeeds.
+      logger.error(`[scheduler] pass failed: ${error.message}`)
+      lastResult = { startedAt: startedAt.toISOString(), error: error.message }
+      return lastResult
+    } finally {
+      running = false
+    }
+  }
+
+  return {
+    runOnce,
+    start(cronExpression) {
+      if (task) return task
+      task = cron.schedule(cronExpression, () => void runOnce())
+      logger.info(`[scheduler] started on "${cronExpression}"`)
+      return task
+    },
+    stop() {
+      task?.stop()
+      task = null
+    },
+    /** Exposed by the health endpoint so a stalled sweep is visible. */
+    status: () => ({ running, lastResult }),
+  }
+}
+
+function toDose(row) {
+  return {
+    id: row.id,
+    status: row.status,
+    scheduledFor: row.scheduled_for,
+    windowEndsAt: row.window_ends_at,
+    priority: row.priority,
+  }
+}

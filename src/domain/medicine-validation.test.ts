@@ -3,6 +3,7 @@ import { at, fixed } from '@/data/mock/test-helpers';
 
 import { emptyDraft, type MedicineDraft } from './medicine-draft';
 import {
+  duplicateFor,
   findDuplicate,
   MESSAGES,
   summaryMessage,
@@ -61,11 +62,32 @@ describe('validateDraftStep: details', () => {
     );
     const ticked = draft({ name: 'metformin', isSeparatePrescription: true });
     expect(validateDraftStep(ticked, 1, add)).toEqual({});
-    expect(validateDraftStep(draft({ name: 'Metformin' }), 1, { ...add, mode: 'edit' })).toEqual(
-      {},
-    );
+    const editSelf = { ...add, mode: 'edit' as const, currentId: 'm1', originalName: 'Metformin' };
+    expect(validateDraftStep(draft({ name: 'Metformin' }), 1, editSelf)).toEqual({});
     expect(findDuplicate('', add.existing)).toBeUndefined();
     expect(findDuplicate('metformin', [{ ...add.existing[0], isActive: false }])).toBeUndefined();
+  });
+});
+
+describe('rename collision in edit mode (it-2 (h))', () => {
+  const existing = [
+    { id: 'm1', name: 'Metformin', dosage: '500 mg', isActive: true },
+    { id: 'm2', name: 'Amlodipine', dosage: '5 mg', isActive: true },
+  ];
+  const edit: ValidationContext = { mode: 'edit', existing, currentId: 'm2', originalName: 'Amlodipine' };
+
+  it('warns when renaming to another active medicine, until ticked', () => {
+    expect(validateDraftStep(draft({ name: 'metformin' }), 1, edit).duplicate).toBe(MESSAGES.duplicate);
+    expect(duplicateFor('Metformin', edit)?.id).toBe('m1');
+    const ticked = draft({ name: 'Metformin', isSeparatePrescription: true });
+    expect(validateDraftStep(ticked, 1, edit)).toEqual({});
+  });
+
+  it('never counts the medicine being edited, and ignores an unchanged name', () => {
+    expect(duplicateFor(' amlodipine ', edit)).toBeUndefined();
+    const twin = { ...edit, existing: [...existing, { id: 'm3', name: 'Amlodipine', dosage: '10 mg', isActive: true }] };
+    expect(duplicateFor('Amlodipine', twin)).toBeUndefined();
+    expect(findDuplicate('Amlodipine', twin.existing, 'm2')?.id).toBe('m3');
   });
 });
 

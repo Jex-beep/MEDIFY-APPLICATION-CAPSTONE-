@@ -20,6 +20,18 @@ export function isFormNotice(value: unknown): value is FormNotice {
   return typeof value === 'string' && NOTICES.includes(value);
 }
 
+/**
+ * Review round 2: the form left after a save whose answer was lost, so there is no medicine id.
+ * Shown as a banner on the list; validated like the other notices.
+ */
+export const SAVED_NOT_REFRESHED_NOTICE = 'savedNotRefreshed';
+export const SAVED_NOT_REFRESHED_MESSAGE =
+  'Your medicine was saved, but we could not refresh the list. Go back to your list to see it.';
+
+export function isSavedNotRefreshedNotice(value: unknown): boolean {
+  return value === SAVED_NOT_REFRESHED_NOTICE;
+}
+
 export function isMedicineId(value: unknown): value is string {
   return typeof value === 'string' && MEDICINE_ID.test(value);
 }

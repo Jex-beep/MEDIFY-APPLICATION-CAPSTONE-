@@ -1,11 +1,8 @@
-import { startOfDay } from '@/domain/dose-rules';
+import { resolveDataSource, type DataSource } from '@/lib/supabase/config';
 
-import { createScenarioClock } from './mock/mock-clock';
-import { MockDoseRepository } from './mock/mock-dose-repository';
-import { MockMedicineRepository } from './mock/mock-medicine-repository';
-import { MockStore } from './mock/mock-store';
-import { buildScenario, isScenarioName, type ScenarioName } from './mock/scenarios';
-import type { Repositories } from './repository';
+import type { Backend } from './backend';
+import { createMockBackend } from './mock';
+import { isScenarioName, type ScenarioName } from './mock/scenarios';
 
 export type { ScenarioName } from './mock/scenarios';
 export { isScenarioName } from './mock/scenarios';
@@ -17,18 +14,41 @@ export function resolveScenario(value: unknown): ScenarioName {
   return isScenarioName(value) ? value : DEFAULT_SCENARIO;
 }
 
-const initialScenario = resolveScenario(process.env.EXPO_PUBLIC_MEDIFY_SCENARIO);
-const clock = createScenarioClock(new Date());
-// One shared store, so a medicine change reaches Today at once.
-const store = new MockStore(buildScenario(initialScenario, startOfDay(new Date())));
-const doses = new MockDoseRepository(clock, store, initialScenario);
-const medicines = new MockMedicineRepository(clock, store);
+// Literal process.env reads, so Expo inlines the public values at build time (plan D1).
+// Unit tests always use the mock; the integration test talks to Supabase directly.
+const isJest = process.env.JEST_WORKER_ID !== undefined;
+const resolved: DataSource = resolveDataSource(
+  {
+    EXPO_PUBLIC_DATA_SOURCE: isJest ? 'mock' : process.env.EXPO_PUBLIC_DATA_SOURCE,
+    EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
+    EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+  },
+  { isDev: __DEV__ || isJest },
+);
 
-/** App-wide data access. Swap the mocks for Supabase implementations later. */
-export const repositories: Repositories = { doses, medicines, clock };
+/** 'mock' | 'supabase' | 'misconfigured' (the app then shows ConfigErrorScreen). */
+export const dataSource = resolved.source;
 
-/** Development-only controls for the mock backend. */
+const mock = resolved.source === 'supabase' ? null : createMockBackend(resolveScenario(process.env.EXPO_PUBLIC_MEDIFY_SCENARIO));
+
+function supabaseBackend(): Backend {
+  // Loaded only in supabase mode, so mock mode never imports or creates the client.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createSupabaseBackend } = require('./supabase') as typeof import('./supabase');
+  return createSupabaseBackend(resolved);
+}
+
+const backend: Backend = mock ?? supabaseBackend();
+
+/** App-wide data access. */
+export const repositories = backend.repositories;
+export const authRepository = backend.auth;
+/** Realtime reload signals (a no-op hub in mock mode). */
+export const realtime = backend.realtime;
+export const sessionHooks = { onSignedOut: backend.onSignedOut, autoRefresh: backend.autoRefresh };
+
+/** Development-only controls for the mock backend; no-ops for Supabase. */
 export const mockControls = {
-  loadScenario: (name: ScenarioName): void => doses.loadScenario(name),
-  currentScenario: (): ScenarioName | null => doses.currentScenario(),
+  loadScenario: (name: ScenarioName): void => mock?.doses.loadScenario(name),
+  currentScenario: (): ScenarioName | null => mock?.doses.currentScenario() ?? null,
 };

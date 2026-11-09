@@ -1,5 +1,5 @@
-import type { DoseView, MedicineInput } from '@/data/types';
-import { at, fixed, medicine } from '@/data/mock/test-helpers';
+import type { DoseView, Medicine, MedicineInput } from '@/data/types';
+import { at, DAY, fixed, medicine } from '@/data/mock/test-helpers';
 
 import {
   isRegimenChanged,
@@ -9,6 +9,7 @@ import {
   stopMedicine,
   type IdFactory,
 } from './medicine-change';
+import { filterDosesForDay, generateDay } from './regimen';
 
 function ids(): IdFactory {
   let n = 0;
@@ -145,3 +146,38 @@ describe('isRegimenChanged', () => {
     expect(isRegimenChanged(alt, { ...alt, startDate: '2026-09-17' })).toBe(true);
   });
 });
+
+describe('Start again keeps a dose missed before the stop (it-2 MUST-FIX, D16)', () => {
+  it('shows 02:00 as missed and hides 05:30, which fell while stopped', () => {
+    const regimen = { type: 'interval' as const, intervalHours: 4 as const, firstDoseTime: '06:00' };
+    const other = { type: 'interval' as const, intervalHours: 4 as const, firstDoseTime: '05:30' };
+    const restart = (regimenSpec: typeof regimen | typeof other) => {
+      const med = medicine({ id: 'iv', regimen: regimenSpec });
+      const stopped = stopMedicine(med, at(5));
+      if (!stopped.ok) throw new Error('expected ok');
+      const started = startMedicine(stopped.data, at(6), ids());
+      if (!started.ok) throw new Error('expected ok');
+      return started.data;
+    };
+
+    const a = restart(regimen);
+    expect(a.versions[a.versions.length - 1].resumedAfterStopAt).toBe(at(5).toISOString());
+    const shownA = shownTimesOn(a);
+    expect(shownA).toContain('02:00');
+    expect(shownA).toContain('06:00');
+
+    const shownB = shownTimesOn(restart(other));
+    expect(shownB).toContain('01:30');
+    expect(shownB).not.toContain('05:30');
+    expect(shownB).toContain('09:30');
+  });
+});
+
+function shownTimesOn(med: Medicine): string[] {
+  const generated = generateDay(med, DAY);
+  if (!generated) return [];
+  const candidates = generated.schedules.map((schedule) => ({ schedule, hasEvent: false }));
+  return filterDosesForDay(med, generated, DAY, candidates).map((d) =>
+    d.schedule.timing.kind === 'fixed' ? d.schedule.timing.time : d.schedule.timing.window,
+  );
+}

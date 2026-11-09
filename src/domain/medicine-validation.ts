@@ -52,6 +52,10 @@ export interface ExistingMedicine {
 export interface ValidationContext {
   mode: 'add' | 'edit';
   existing: readonly ExistingMedicine[];
+  /** Edit mode: the medicine being edited, never counted as its own duplicate (it-2 (h)). */
+  currentId?: string;
+  /** Edit mode: its stored name. Only a rename to another medicine's name is warned about. */
+  originalName?: string;
 }
 
 function dosageError(value: string): string | null {
@@ -73,10 +77,24 @@ function nameError(value: string): string | null {
 export function findDuplicate(
   name: string,
   existing: readonly ExistingMedicine[],
+  excludeId?: string,
 ): ExistingMedicine | undefined {
   const key = name.trim().toLowerCase();
   if (key.length === 0) return undefined;
-  return existing.find((m) => m.isActive && m.name.trim().toLowerCase() === key);
+  return existing.find(
+    (m) => m.id !== excludeId && m.isActive && m.name.trim().toLowerCase() === key,
+  );
+}
+
+/**
+ * The active medicine this draft name would duplicate (D8 safety warning). Add mode: any.
+ * Edit mode (it-2 (h)): only when the name changed, and never the medicine being edited.
+ */
+export function duplicateFor(name: string, ctx: ValidationContext): ExistingMedicine | undefined {
+  if (ctx.mode === 'add') return findDuplicate(name, ctx.existing);
+  const isRenamed =
+    name.trim().toLowerCase() !== (ctx.originalName ?? '').trim().toLowerCase();
+  return isRenamed ? findDuplicate(name, ctx.existing, ctx.currentId) : undefined;
 }
 
 function compact(entries: readonly [string, string | null][]): FieldErrors {
@@ -85,9 +103,7 @@ function compact(entries: readonly [string, string | null][]): FieldErrors {
 
 function detailErrors(draft: MedicineDraft, ctx: ValidationContext): FieldErrors {
   const isDuplicate =
-    ctx.mode === 'add' &&
-    findDuplicate(draft.name, ctx.existing) !== undefined &&
-    !draft.isSeparatePrescription;
+    duplicateFor(draft.name, ctx) !== undefined && !draft.isSeparatePrescription;
   return compact([
     ['name', nameError(draft.name)],
     ['dosage', dosageError(draft.dosage)],

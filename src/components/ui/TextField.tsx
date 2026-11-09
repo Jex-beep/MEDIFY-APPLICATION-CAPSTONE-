@@ -21,10 +21,23 @@ export type TextFieldProps = {
   onBlur?: () => void;
   /** Decorative element at the end of the input, e.g. a clock icon. */
   trailing?: ReactNode;
+  /** An interactive control at the end of the input, e.g. "Show password". Stays accessible. */
+  action?: ReactNode;
+  /** Red border without an inline message (the error is shown elsewhere, e.g. sign in). */
+  isInvalid?: boolean;
   ref?: Ref<TextInputInstance>;
 } & Pick<
   TextInputProps,
-  'keyboardType' | 'autoCapitalize' | 'autoComplete' | 'inputMode' | 'returnKeyType' | 'placeholder'
+  | 'keyboardType'
+  | 'autoCapitalize'
+  | 'autoComplete'
+  | 'autoCorrect'
+  | 'inputMode'
+  | 'returnKeyType'
+  | 'placeholder'
+  | 'secureTextEntry'
+  | 'textContentType'
+  | 'onSubmitEditing'
 >;
 
 const ICON_SIZE = 18;
@@ -38,6 +51,8 @@ export function TextField({
   error,
   onBlur,
   trailing,
+  action,
+  isInvalid = false,
   ref,
   ...inputProps
 }: TextFieldProps) {
@@ -51,7 +66,11 @@ export function TextField({
       </AppText>
       {hint && <AppText tone="textMuted">{hint}</AppText>}
       <View
-        style={[styles.box, error ? styles.boxError : null, isFocused && styles.boxFocused]}>
+        style={[
+          styles.box,
+          error || isInvalid ? styles.boxError : null,
+          isFocused && styles.boxFocused,
+        ]}>
         <TextInput
           {...inputProps}
           ref={ref}
@@ -64,7 +83,7 @@ export function TextField({
           }}
           accessibilityLabel={spoken}
           accessibilityHint={hint}
-          aria-invalid={Boolean(error)}
+          aria-invalid={Boolean(error) || isInvalid}
           placeholderTextColor={palette.light.textMuted}
           style={styles.input}
         />
@@ -73,6 +92,7 @@ export function TextField({
             {trailing}
           </View>
         )}
+        {action}
       </View>
       {error && (
         <View style={styles.errorRow}>

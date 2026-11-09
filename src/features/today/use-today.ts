@@ -27,10 +27,13 @@ export interface UseTodayResult extends LoadState {
   retry(): void;
 }
 
-/** The earliest future time at which a dose's state or late-confirm option changes (D14). */
+/**
+ * The earliest future time at which a dose's state or late-confirm option changes (D14). The
+ * server's states also change at the grace and late deadlines (it-3 D14).
+ */
 export function nextBoundary(doses: readonly DoseView[], now: Date): Date | null {
   const times = doses
-    .flatMap((d) => [d.lateOpensAt, d.guardEndsAt, d.opensAt])
+    .flatMap((d) => [d.lateOpensAt, d.guardEndsAt, d.opensAt, d.graceEndsAt, d.lateDeadline])
     .filter((t): t is Date => t !== undefined && t.getTime() > now.getTime())
     .map((t) => t.getTime());
   return times.length > 0 ? new Date(Math.min(...times)) : null;
@@ -94,6 +97,10 @@ export function useToday(): UseTodayResult {
     try {
       const result = await action();
       if (result.ok) AccessibilityInfo.announceForAccessibility(announce(result.data));
+      // Recorded on the server, only the refresh failed: say so (review round 2).
+      if (!result.ok && result.error.code === 'RECORDED_NOT_REFRESHED') {
+        AccessibilityInfo.announceForAccessibility(result.error.message);
+      }
       return result;
     } finally {
       setPendingId(null);

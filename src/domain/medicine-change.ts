@@ -176,7 +176,12 @@ export function startMedicine(
   const kept = medicine.versions.filter(isStarted);
   const pending = medicine.versions.filter((v) => !isStarted(v));
   const current = kept[kept.length - 1] ?? medicine.versions[0];
-  const copy: RegimenVersion = { ...current, id: newId('ver'), effectiveFrom: now.toISOString() };
+  const copy: RegimenVersion = {
+    ...current,
+    id: newId('ver'),
+    effectiveFrom: now.toISOString(),
+    resumedAfterStopAt: medicine.stoppedAt,
+  };
   return {
     ok: true,
     data: { ...medicine, stoppedAt: null, versions: [...kept, copy, ...pending] },

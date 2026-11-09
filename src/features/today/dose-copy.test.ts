@@ -61,7 +61,13 @@ describe('nextBoundary', () => {
   it('finds the earliest future opening, guard end or late opening', () => {
     const doses = [dose({ opensAt: at(6), guardEndsAt: at(9) }), dose({ lateOpensAt: at(8, 30) })];
     expect(nextBoundary(doses, at(8))).toEqual(at(8, 30));
-    expect(nextBoundary(doses, at(10))).toBeNull();
+    expect(nextBoundary(doses, at(13))).toBeNull();
+  });
+
+  it('includes the grace end and the late deadline, where server states change (it-3 D14)', () => {
+    const doses = [dose({ opensAt: at(6), graceEndsAt: at(7, 15), lateDeadline: at(12) })];
+    expect(nextBoundary(doses, at(7))).toEqual(at(7, 15));
+    expect(nextBoundary(doses, at(10))).toEqual(at(12));
   });
 });
 
