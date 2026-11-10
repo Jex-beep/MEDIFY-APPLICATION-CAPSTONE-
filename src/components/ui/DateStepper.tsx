@@ -14,6 +14,10 @@ type DateStepperProps = {
   onChange: (value: string) => void;
   today: Date;
   error?: string | null;
+  /** Earliest day, in days from `today` (default -90). */
+  minDays?: number;
+  /** Latest day, in days from `today` (default 365). */
+  maxDays?: number;
 };
 
 /** Allowed range around today (D7). */
@@ -24,7 +28,15 @@ const MAX_DAYS = 365;
  * Picks a day without a native picker (D7): the long date, with "Earlier day", "Later day"
  * and "Today". Each change is announced for screen readers.
  */
-export function DateStepper({ label, value, onChange, today, error }: DateStepperProps) {
+export function DateStepper({
+  label,
+  value,
+  onChange,
+  today,
+  error,
+  minDays = MIN_DAYS,
+  maxDays = MAX_DAYS,
+}: DateStepperProps) {
   const date = isValidDayKey(value) ? fromDayKey(value) : today;
   const offset = daysBetween(today, date);
   const move = (next: Date) => {
@@ -45,14 +57,14 @@ export function DateStepper({ label, value, onChange, today, error }: DateSteppe
           variant="secondary"
           label="Earlier day"
           accessibilityLabel={`${label}: earlier day`}
-          isDisabled={offset <= MIN_DAYS}
+          isDisabled={offset <= minDays}
           onPress={() => move(addDays(date, -1))}
         />
         <Button
           variant="secondary"
           label="Later day"
           accessibilityLabel={`${label}: later day`}
-          isDisabled={offset >= MAX_DAYS}
+          isDisabled={offset >= maxDays}
           onPress={() => move(addDays(date, 1))}
         />
         <Button

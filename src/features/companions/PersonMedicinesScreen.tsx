@@ -3,11 +3,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Screen } from '@/components/ui/Screen';
 import { repositories } from '@/data';
 import type { CompanionRepository } from '@/data/repository';
 import { TodayError, TodaySkeleton } from '@/features/today/TodayStatus';
-import { layout, spacing } from '@/theme';
+import { layout, spacing, touch } from '@/theme';
 
 import { BackLink } from './BackLink';
 import { CompanionDoseRow } from './CompanionDoseRow';
@@ -55,6 +56,14 @@ export function PersonMedicinesScreen({ pairingId, repository }: PersonMedicines
       case 'ready':
         return (
           <>
+            <PressableScale
+              accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/companions/record/[pairingId]', params: { pairingId } })}
+              style={styles.recordLink}>
+              <AppText variant="label" tone="primary">
+                See {state.view.name}&apos;s dose record ›
+              </AppText>
+            </PressableScale>
             <ViewOnlyNotice />
             <View style={styles.list}>
               {state.view.medicines.map((m) => (
@@ -95,4 +104,5 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: layout.singleColumn, alignSelf: 'center', gap: spacing.lg },
   list: { gap: spacing.md },
   lost: { gap: spacing.lg, alignItems: 'flex-start' },
+  recordLink: { minHeight: touch.min, justifyContent: 'center', alignSelf: 'flex-start' },
 });

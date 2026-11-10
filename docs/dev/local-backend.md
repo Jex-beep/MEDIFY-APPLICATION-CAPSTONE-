@@ -10,7 +10,7 @@ You need Docker running. The Supabase CLI runs through `npx`; no global install 
 npx supabase@latest start      # or: npm run db:start
 npx supabase@latest status     # prints the API URL and the anon key
 npx supabase@latest db reset   # WIPES local data, re-applies every migration, runs supabase/seed.sql
-npm run db:verify              # schema_verification.sql + companions_verification_1/_2.sql + supply_verification_1/_2.sql: every check raises on failure
+npm run db:verify              # schema_verification.sql + companions_verification_1/_2.sql + supply_verification_1/_2.sql + record_verification_1/_2.sql: every check raises on failure
 npm run db:seed                # re-run the demo data at any time (re-runnable)
 ```
 
@@ -48,7 +48,7 @@ Every demo account uses the password **`medify-demo`**.
 
 | Mobile number | Name | Account state | What you see |
 |---|---|---|---|
-| 0917 000 0001 | Rosa Dela Cruz | active | Medicines of every regimen; Metformin 8:00 am confirmed at 8:03 am (once it is past 8:03 am); Prednisone under Stopped. Companion: Miguel (active). A request from Miguel to be his companion. Her own request to 0917 000 0011. Supply: Metformin 4 left (running low), Amlodipine 42 (warns 5 days before), Paracetamol 20 (as needed); Amoxicillin and Vitamin D not counted yet. |
+| 0917 000 0001 | Rosa Dela Cruz | active | Medicines of every regimen; Metformin 8:00 am confirmed at 8:03 am (once it is past 8:03 am); Prednisone under Stopped. Companion: Miguel (active). A request from Miguel to be his companion. Her own request to 0917 000 0011. Supply: Metformin 4 left (running low), Amlodipine 42 (warns 5 days before), Paracetamol 20 (as needed); Amoxicillin and Vitamin D not counted yet. Record: 5 weeks of dose history. |
 | 0917 000 0002 | Miguel Santos | active | No medicines. Looks out for Rosa (active) and Ana (account not active). One "not confirmed" alert about Rosa, and Ana's suspension notice, in Alerts. |
 | 0917 000 0003 | Ana Reyes | deactivated | "Reactivate your account?" prompt over Today |
 | 0917 000 0004 | Ben Cruz | deletion requested (20 days) | "Cancel account deletion?" prompt with the date |
@@ -65,6 +65,7 @@ The local stack sends no real SMS. These numbers accept the code **`123456`** (`
 - 0917 000 0012
 - 0917 000 0013 and 0917 000 0014 (used by the companions integration test)
 - 0917 000 0015 (used by the supply integration test)
+- 0917 000 0016 and 0917 000 0017 (used by the record integration test)
 
 Any other number fails with "We could not send the SMS." To reuse a test number, delete its user in Studio (http://127.0.0.1:54323, Authentication), or run `npx supabase@latest db reset`.
 
@@ -74,7 +75,7 @@ Any other number fails with "We could not send the SMS." To reuse a test number,
 
 - **A new account takes its timezone from the device at sign-up** (`Intl.DateTimeFormat().resolvedOptions().timeZone`, sent as sign-up metadata). The server generates doses on the wall clock of `profiles.timezone`; the app shows days and parts of the day in the device's timezone. If they differ, times look shifted. For example, signing up from a PC set to Taipei stores `Asia/Taipei` (UTC+8, same offset as Manila, so nothing visibly moves). A PC in another offset would store that zone. Seeded demo accounts are `Asia/Manila`. Changing a profile's timezone, and a "your phone's time zone differs" notice, are deferred.
 - To change one locally: `update profiles set timezone = 'Asia/Manila' where id = '<user id>';` in Studio's SQL editor (any name in `pg_timezone_names`).
-- `v_adherence_summary` buckets weeks and months by the owner's timezone, but its "has this dose passed" test uses `now()` as an instant, so it is session-independent. Check it again when the Reports iteration starts using it.
+- Record (iteration 6) works out every day, week and month in the owner's timezone on the server, and sends back local days and times, so the app never formats those instants itself. "Today" on Record is the owner's date from the server, not the device's.
 - All dose generation is independent of the database session's timezone (PostgREST sessions run in UTC). `npm run db:verify` section 10 checks this.
 
 ### Companions walkthrough
@@ -99,9 +100,21 @@ With the scheduler running (section 5), alerts for new missed doses arrive in Al
 
 The in-app banner and badge always show while a medicine is low. The scheduler (section 5) also sends a device notification, once per low spell, only between 8 am and 8 pm in the account's timezone; outside those hours it waits. Recording a new count clears it, so the next low spell is warned about again.
 
+### Record walkthrough
+
+The seed gives Rosa five weeks of history (the 35 days before the seed day): most doses taken on time, and a few confirmed late, skipped, withdrawn (Undo) or missed. It is the same for any seed run on the same day; a seed on another day gives different numbers.
+
+1. Sign in as Rosa (0917 000 0001) and open Record. This week shows the on-time percentage, the counts and one card per medicine. Today's doses that are not due yet are not counted. "This month" switches the range.
+2. History: search "met", filter by status ("Not confirmed"), dates ("Last month") and sort ("Status"). "Show more" loads the next 25. A withdrawn dose shows "Confirmation withdrawn at …".
+3. Compare, Patterns (by time of day, and the trend for each medicine) and Missed doses (last full week, Monday to Sunday).
+4. Save this record: pick From and To (up to one year), then "Save as PDF".
+5. Sign in as Miguel (0917 000 0002): People → Rosa → "See Rosa's dose record" shows her summary and history, view only.
+
+**Saving a PDF on the web:** "Save as PDF" opens the browser's print window with the report. Choose "Save as PDF" (or "Microsoft Print to PDF") as the destination, then Save; the file goes to your downloads. Medify cannot tell whether you saved it, so it never says "saved". On Android and iOS, Medify makes the PDF and offers "Share or save".
+
 ## 4. Demo data without Supabase
 
-Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions` switches the demo day. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Every scenario except `empty` has the same supply counts: Metformin 4, Amlodipine 42 and Paracetamol 20 (others not counted). Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
+Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions|record` switches the demo day. `record` is the `medicines` day with four weeks of history for Record. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Every scenario except `empty` has the same supply counts: Metformin 4, Amlodipine 42 and Paracetamol 20 (others not counted). Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
 
 ## 5. The scheduler (missed doses and companion alerts)
 
@@ -123,6 +136,6 @@ npm run server:test                 # scheduler tests
 MEDIFY_INT=1 npm run test:int       # integration tests against the running local stack
 ```
 
-The integration tests sign up 0917 000 0010, 0013, 0014 and 0015. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
+The integration tests sign up 0917 000 0010, 0013, 0014, 0015, 0016 and 0017. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
 
 > Testing two accounts in one browser: sign in with "Remember me" off in each tab (each tab keeps its own session). With "Remember me" on, tabs share one saved session, so the last sign-in applies to every tab.

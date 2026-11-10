@@ -5,9 +5,19 @@ import type {
   Pairing,
   PersonView,
 } from './companion-types';
+import type {
+  HistoryPage,
+  HistoryQuery,
+  RecordContext,
+  RecordScope,
+  RecordSummary,
+  TrendBucket,
+  TrendSeries,
+} from './record-types';
 import type { SupplyErrorCode, SupplyItem } from './supply-types';
 import type {
   DayDoses,
+  DayKey,
   DoseView,
   Medicine,
   MedicineErrorCode,
@@ -80,11 +90,25 @@ export interface SupplyRepository {
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * Record (it-6 D5): read only. Every read throws ReadError (`accessLost` for a companion whose
+ * access ended, `invalid` for a rejected argument). Aggregation happens on the server.
+ */
+export interface RecordRepository {
+  context(scope: RecordScope): Promise<RecordContext>;
+  summary(scope: RecordScope, from: DayKey, to: DayKey): Promise<RecordSummary>;
+  history(scope: RecordScope, query: HistoryQuery): Promise<HistoryPage>;
+  /** The signed-in user's own trend only: there is no companion path (D2). */
+  trend(from: DayKey, to: DayKey, bucket: TrendBucket): Promise<TrendSeries[]>;
+  subscribe(listener: () => void): () => void;
+}
+
 export interface Repositories {
   doses: DoseRepository;
   medicines: MedicineRepository;
   companions: CompanionRepository;
   notices: NoticeRepository;
   supply: SupplyRepository;
+  record: RecordRepository;
   clock: Clock;
 }

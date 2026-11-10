@@ -11,11 +11,12 @@ import type {
   TimingSlot,
 } from '../types';
 
+import { buildHistoryEvents } from './mock-history';
 import type { StoreData } from './mock-store';
 
-export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines' | 'companions';
+export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines' | 'companions' | 'record';
 
-export const SCENARIO_NAMES: readonly ScenarioName[] = ['morning', 'evening', 'empty', 'medicines', 'companions'];
+export const SCENARIO_NAMES: readonly ScenarioName[] = ['morning', 'evening', 'empty', 'medicines', 'companions', 'record'];
 
 export function isScenarioName(value: unknown): value is ScenarioName {
   return typeof value === 'string' && (SCENARIO_NAMES as readonly string[]).includes(value);
@@ -207,6 +208,8 @@ const SPECS: Readonly<Record<ScenarioName, ScenarioSpec>> = {
   medicines: MEDICINES,
   // Rosa's evening at 20:20; the companion fixtures are in companion-scenarios.ts (it-4 D15).
   companions: { ...EVENING, baseTime: '20:20' },
+  // The medicines day at 10:00 plus four weeks of history for Record (it-6 D5).
+  record: MEDICINES,
 };
 
 function buildMedicine(spec: MedicineSpec, day: Date): Medicine {
@@ -253,5 +256,6 @@ export function buildScenario(name: ScenarioName, day: Date): ScenarioData {
       recordedAt: onDay(day, e.at).toISOString(),
     };
   });
-  return { baseTime: onDay(day, spec.baseTime), profile: PROFILE, medicines, events };
+  const history = name === 'record' ? buildHistoryEvents(medicines, day) : [];
+  return { baseTime: onDay(day, spec.baseTime), profile: PROFILE, medicines, events: [...history, ...events] };
 }

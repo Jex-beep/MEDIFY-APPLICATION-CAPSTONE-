@@ -2,6 +2,7 @@
 import type { CompanionGateway } from './companion-gateway';
 import type { DoseGateway, GatewayResult, MedicineGateway } from './gateway';
 import type { Hub } from './realtime-hub';
+import type { RecordGateway } from './record-gateway';
 
 export const DOSE_ID = '0b6c3c2e-1111-4a8e-9a54-6a1f7a0e0001';
 export const MED_ID = '0b6c3c2e-2222-4a8e-9a54-6a1f7a0e0002';
@@ -207,4 +208,67 @@ export function supplyRow(overrides: Record<string, unknown> = {}): Record<strin
     is_out: false,
     ...overrides,
   };
+}
+
+// ---- Record (it-6) ----
+
+export function recordContextRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    display_name: 'Rosa',
+    timezone: 'Asia/Manila',
+    local_today: '2026-09-21',
+    earliest_day: '2026-08-01',
+    medicines: [{ id: MED_ID, name: 'Metformin', dosage: '500 mg', is_stopped: false }],
+    ...overrides,
+  };
+}
+
+export function recordSummaryRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    from: '2026-09-14',
+    to: '2026-09-20',
+    timezone: 'Asia/Manila',
+    generated_local: '2026-09-21T08:15',
+    totals: { on_time: 13, late: 1, skipped: 0, not_confirmed: 1 },
+    by_medicine: [
+      { medication_id: MED_ID, name: 'Metformin', dosage: '500 mg', on_time: 13, late: 1, skipped: 0, not_confirmed: 1 },
+    ],
+    cells: [{ day: '2026-09-17', period: 'evening', on_time: 0, late: 0, skipped: 0, not_confirmed: 1 }],
+    ...overrides,
+  };
+}
+
+/** A record_history row: Metformin 8:00 pm on 19 Sep, confirmed at 8:03 pm. */
+export function recordHistoryRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: DOSE_ID,
+    medication_id: MED_ID,
+    medication_name: 'Metformin',
+    dosage: '500 mg',
+    form: 'tablet',
+    scheduled_for: '2026-09-19T12:00:00+00:00',
+    local_day: '2026-09-19',
+    local_time: '20:00',
+    period: 'evening',
+    schedule_kind: 'clock',
+    window_name: null,
+    outcome: 'on_time',
+    confirmed_local_day: '2026-09-19',
+    confirmed_local_time: '20:03',
+    skipped_local_time: null,
+    withdrawn_local_time: null,
+    ...overrides,
+  };
+}
+
+export function fakeRecordGateway(overrides: Partial<RecordGateway> = {}): jest.Mocked<RecordGateway> {
+  return {
+    context: jest.fn(async () => ok(recordContextRow())),
+    summary: jest.fn(async () => ok(recordSummaryRow())),
+    history: jest.fn(async () => ok({ total: 1, rows: [recordHistoryRow()] })),
+    trend: jest.fn(async () =>
+      ok([{ medication_id: MED_ID, name: 'Metformin', points: [{ start: '2026-09-01', on_time: 3, late: 0, skipped: 0, not_confirmed: 1 }] }]),
+    ),
+    ...overrides,
+  } as jest.Mocked<RecordGateway>;
 }

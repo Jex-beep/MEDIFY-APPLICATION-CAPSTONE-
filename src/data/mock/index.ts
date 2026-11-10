@@ -11,6 +11,7 @@ import { MockCompanionStore } from './mock-companion-store';
 import { MockDoseRepository } from './mock-dose-repository';
 import { MockMedicineRepository } from './mock-medicine-repository';
 import { MockNoticeRepository } from './mock-notice-repository';
+import { MockRecordRepository } from './mock-record-repository';
 import { MockStore } from './mock-store';
 import { followDoses, MockSupplyRepository } from './mock-supply-repository';
 import { MockSupplyStore } from './mock-supply-store';
@@ -24,7 +25,7 @@ export interface MockControls {
   loadScenario(name: ScenarioName): void;
 }
 
-/** The in-memory backend (iterations 1–5), playing the server. */
+/** The in-memory backend (iterations 1–6), playing the server. */
 export function createMockBackend(initialScenario: ScenarioName): Backend & MockControls {
   const clock = createScenarioClock(new Date());
   const day = startOfDay(new Date());
@@ -45,10 +46,11 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
   const medicines = new MockMedicineRepository(clock, store);
   const companions = new MockCompanionRepository(companionStore, hub, clock);
   const notices = new MockNoticeRepository(companionStore, hub, clock);
+  const record = new MockRecordRepository(store, companionStore, clock);
   // A pairing change re-derives Today's companion lines (D12), so Today reloads too.
   companionStore.subscribe(() => store.replace(store.get()));
   return {
-    repositories: { doses, medicines, companions, notices, supply, clock },
+    repositories: { doses, medicines, companions, notices, supply, record, clock },
     auth: new MockAuthRepository(),
     realtime: hub,
     onSignedOut: () => {},

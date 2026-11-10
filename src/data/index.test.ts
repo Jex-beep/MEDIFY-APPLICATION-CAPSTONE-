@@ -6,6 +6,7 @@ describe('data index', () => {
     expect(resolveScenario('<script>')).toBe('morning');
     expect(resolveScenario('evening')).toBe('evening');
     expect(resolveScenario('companions')).toBe('companions');
+    expect(resolveScenario('record')).toBe('record');
   });
 
   it('exposes repositories and lets dev tools switch scenarios', async () => {
@@ -27,5 +28,19 @@ describe('data index', () => {
     expect(notices.map((n) => n.kind)).toEqual(['doseNotConfirmed', 'doseConfirmedLate']);
     mockControls.loadScenario('empty');
     expect((await repositories.companions.overview()).myCompanion).toBeNull();
+  });
+
+  it('loads the record scenario: Record has history, and empty has none', async () => {
+    mockControls.loadScenario('record');
+    expect(mockControls.currentScenario()).toBe('record');
+    const context = await repositories.record.context({ kind: 'self' });
+    expect(context.medicines.length).toBeGreaterThan(0);
+    const page = await repositories.record.history(
+      { kind: 'self' },
+      { from: context.earliestDay ?? context.localToday, to: context.localToday, sort: 'dateDesc', offset: 0, limit: 5 },
+    );
+    expect(page.total).toBeGreaterThan(50);
+    mockControls.loadScenario('empty');
+    expect((await repositories.record.context({ kind: 'self' })).medicines).toEqual([]);
   });
 });

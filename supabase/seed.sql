@@ -6,7 +6,7 @@
 --
 -- Every demo account signs in with its mobile number and the password
 -- "medify-demo" (docs/dev/local-backend.md):
---   0917 000 0001  Rosa Dela Cruz  active, with medicines and supply counts
+--   0917 000 0001  Rosa Dela Cruz  active, with medicines, 5 weeks of dose history and supply counts
 --   0917 000 0002  Miguel Santos   active
 --   0917 000 0003  Ana Reyes       deactivated          (Reactivate prompt)
 --   0917 000 0004  Ben Cruz        deletion requested   (Cancel deletion prompt)
@@ -71,6 +71,8 @@ declare
   v_backdated uuid[];
   v_pred      uuid;
   v_id        uuid;
+  v_horizon   int;
+  v_days      int;
 begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_rosa, 'role', 'authenticated')::text, true);
@@ -109,20 +111,36 @@ begin
 
   perform set_config('request.jwt.claims', '', true);
 
-  -- As postgres: these medicines were "added a month ago", so today's earlier
-  -- doses exist (and, once the scheduler runs, past-grace ones become missed).
-  -- 30 days keeps the alternate-day parity.
+  -- As postgres: these medicines were "added 36 days ago", so five weeks of past doses
+  -- exist for Record (iteration 6) and today's earlier doses too (once the scheduler runs,
+  -- past-grace ones become missed). 36 is even, so the alternate-day parity is kept.
   update medications
-     set regimen_effective_from = now() - interval '30 days',
-         starts_on = starts_on - 30
+     set regimen_effective_from = now() - interval '36 days',
+         starts_on = starts_on - 36
    where id = any (v_backdated);
   update medication_regimen_versions
-     set effective_from = now() - interval '30 days',
+     set effective_from = now() - interval '36 days',
          regimen = medication_regimen_json(medication_id)
    where medication_id = any (v_backdated);
+  -- Generation runs to system_timing.schedule_horizon_days (14) past p_now, so three
+  -- insert-only passes from 35, 21 and 7 days ago cover every past day, then today's pass.
+  select t.schedule_horizon_days into v_horizon from system_timing t where t.id;
+  if v_horizon < 14 then
+    raise exception 'seed: the history passes need a horizon of at least 14 days, not %', v_horizon;
+  end if;
   foreach v_id in array v_backdated loop
+    perform generate_dose_events(v_id, false, v_today - interval '35 days');
+    perform generate_dose_events(v_id, false, v_today - interval '21 days');
+    perform generate_dose_events(v_id, false, v_today - interval '7 days');
     perform generate_dose_events(v_id, true, v_today);
   end loop;
+  select count(distinct (d.scheduled_for at time zone 'Asia/Manila')::date) into v_days
+    from dose_events d
+   where d.owner_id = v_rosa
+     and (d.scheduled_for at time zone 'Asia/Manila')::date between current_date - 35 and current_date - 1;
+  if v_days <> 35 then
+    raise exception 'seed: expected doses on each of the past 35 days, found %', v_days;
+  end if;
 
   -- Rosa took this morning's Metformin at 08:03.
   if now() >= v_today + interval '8 hours 3 minutes' then
@@ -131,6 +149,56 @@ begin
            source = 'web', client_recorded_at = v_today + interval '8 hours 3 minutes'
      where medication_id = v_metformin and scheduled_for = v_today + interval '8 hours';
   end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- History (iteration 6): five weeks of mixed outcomes for Record, as postgres, BEFORE the
+-- supply counts (record_refill sets absolute counts, so the stock triggers fired here do not
+-- matter). Deterministic for a given seed day: the hash is of the medicine and the local
+-- scheduled time. No pairing exists yet, so no companion notice is written.
+--   h < 78  confirmed, h % 20 minutes after the scheduled time
+--   h < 84  missed, then confirmed late 25 minutes after grace (both changes in the history)
+--   h < 89  skipped 3 minutes after
+--   h < 92  confirmed 3 minutes after, then withdrawn at +6 minutes (now not confirmed)
+--   else    missed
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_rosa uuid := 'a0000000-0000-4000-8000-000000000001';
+  r      record;
+begin
+  for r in
+    select d.id, d.scheduled_for,
+           abs(hashtext(m.name || to_char(d.scheduled_for at time zone 'Asia/Manila', 'YYYY-MM-DD HH24:MI'))) % 100 as h
+      from dose_events d join medications m on m.id = d.medication_id
+     where d.owner_id = v_rosa and d.status = 'pending' and not m.is_as_needed
+       and (d.scheduled_for at time zone 'Asia/Manila')::date between current_date - 35 and current_date - 1
+  loop
+    if r.h < 78 then
+      update dose_events set status = 'confirmed', source = 'web',
+             confirmed_at = r.scheduled_for + make_interval(mins => r.h % 20)
+       where id = r.id;
+    elsif r.h < 84 then
+      update dose_events set status = 'missed' where id = r.id;
+      update dose_events d set status = 'confirmed', confirmed_late = true, source = 'web',
+             confirmed_at = grace_deadline(d) + interval '25 minutes'
+       where d.id = r.id;
+    elsif r.h < 89 then
+      update dose_events set status = 'skipped', source = 'web',
+             skipped_at = r.scheduled_for + interval '3 minutes'
+       where id = r.id;
+    elsif r.h < 92 then
+      update dose_events set status = 'confirmed', source = 'web',
+             confirmed_at = r.scheduled_for + interval '3 minutes'
+       where id = r.id;
+      update dose_events set status = 'pending', confirmed_at = null,
+             withdrawn_at = r.scheduled_for + interval '6 minutes'
+       where id = r.id;
+    else
+      update dose_events set status = 'missed' where id = r.id;
+    end if;
+  end loop;
 end
 $$;
 
@@ -210,14 +278,19 @@ begin
 
   if v_dose is null then
     -- Seeded before the first dose of the day passed grace: use yesterday's 21:00 Metformin.
-    insert into dose_events (medication_id, owner_id, scheduled_for, schedule_kind)
-    select m.id, v_rosa, current_date::timestamptz - interval '3 hours', 'clock'
-      from medications m where m.owner_id = v_rosa and m.name = 'Metformin'
-    on conflict (medication_id, scheduled_for) do nothing;
+    -- It exists in the generated history (C42); whatever the history made of it, it becomes
+    -- the missed dose this alert is about.
     select d.id, grace_deadline(d) into v_dose, v_grace
       from dose_events d join medications m on m.id = d.medication_id
      where m.owner_id = v_rosa and m.name = 'Metformin'
        and d.scheduled_for = current_date::timestamptz - interval '3 hours';
+    if v_dose is null then
+      raise exception 'seed: yesterday''s 9:00 pm Metformin dose is missing';
+    end if;
+    update dose_events
+       set status = 'missed', confirmed_at = null, confirmed_late = false, skipped_at = null,
+           withdrawn_at = null
+     where id = v_dose and (status <> 'missed' or withdrawn_at is not null);
   end if;
 
   update dose_events set status = 'missed' where id = v_dose and status = 'pending';

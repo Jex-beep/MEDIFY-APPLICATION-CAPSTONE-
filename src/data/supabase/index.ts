@@ -11,6 +11,8 @@ import { SupabaseDoseRepository } from './supabase-dose-repository';
 import { createDoseGateway, createMedicineGateway } from './supabase-gateway';
 import { SupabaseMedicineRepository } from './supabase-medicine-repository';
 import { SupabaseNoticeRepository } from './supabase-notice-repository';
+import { createRecordGateway } from './supabase-record-gateway';
+import { SupabaseRecordRepository } from './supabase-record-repository';
 import { createSupplyGateway } from './supabase-supply-gateway';
 import { SupabaseSupplyRepository } from './supabase-supply-repository';
 
@@ -34,8 +36,9 @@ export function createSupabaseBackend(source: DataSource): Backend {
   const companions = new SupabaseCompanionRepository(companionGateway, hub);
   const notices = new SupabaseNoticeRepository(companionGateway, hub, systemClock);
   const supply = new SupabaseSupplyRepository(createSupplyGateway(client), hub);
+  const record = new SupabaseRecordRepository(createRecordGateway(client), hub);
   return {
-    repositories: { doses, medicines, companions, notices, supply, clock: systemClock },
+    repositories: { doses, medicines, companions, notices, supply, record, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
     realtime: hub,
     onSignedOut: () => doses.resetSession(),

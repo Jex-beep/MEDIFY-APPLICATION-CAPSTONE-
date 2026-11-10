@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import type { PersonView } from '@/data/companion-types';
 import type { CompanionRepository } from '@/data/repository';
@@ -68,7 +69,7 @@ function fakeRepo(result: ViewResult): jest.Mocked<CompanionRepository> {
 }
 
 describe('PersonMedicinesScreen (FR-25, view only)', () => {
-  it('shows the view-only notice, medicines and chips, and nothing pressable but the back link', async () => {
+  it('shows the view-only notice, medicines and chips; only the back link and the dose record link are pressable', async () => {
     const repo = fakeRepo({ ok: true, data: VIEW });
     await render(<PersonMedicinesScreen pairingId="p1" repository={repo} />);
     expect(await screen.findByText("Elena's medicines")).toBeTruthy();
@@ -77,7 +78,11 @@ describe('PersonMedicinesScreen (FR-25, view only)', () => {
     expect(screen.getByText('Not confirmed')).toBeTruthy();
     expect(screen.getByText('High priority')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(2);
+    const record = screen.getByRole('link', { name: "See Elena's dose record ›" });
+    await fireEvent.press(record);
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/companions/record/[pairingId]', params: { pairingId: 'p1' } });
     expect(repo.respond).not.toHaveBeenCalled();
     expect(repo.pause).not.toHaveBeenCalled();
     expect(repo.end).not.toHaveBeenCalled();
