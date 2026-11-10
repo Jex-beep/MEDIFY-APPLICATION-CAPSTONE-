@@ -11,6 +11,8 @@ import { SupabaseDoseRepository } from './supabase-dose-repository';
 import { createDoseGateway, createMedicineGateway } from './supabase-gateway';
 import { SupabaseMedicineRepository } from './supabase-medicine-repository';
 import { SupabaseNoticeRepository } from './supabase-notice-repository';
+import { createSupplyGateway } from './supabase-supply-gateway';
+import { SupabaseSupplyRepository } from './supabase-supply-repository';
 
 /**
  * The Supabase backend. Card states come from the server's now(); the client clock only
@@ -31,8 +33,9 @@ export function createSupabaseBackend(source: DataSource): Backend {
   const companionGateway = createCompanionGateway(client);
   const companions = new SupabaseCompanionRepository(companionGateway, hub);
   const notices = new SupabaseNoticeRepository(companionGateway, hub, systemClock);
+  const supply = new SupabaseSupplyRepository(createSupplyGateway(client), hub);
   return {
-    repositories: { doses, medicines, companions, notices, clock: systemClock },
+    repositories: { doses, medicines, companions, notices, supply, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
     realtime: hub,
     onSignedOut: () => doses.resetSession(),

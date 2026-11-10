@@ -186,3 +186,25 @@ export function fakeCompanionGateway(overrides: Partial<CompanionGateway> = {}):
     ...overrides,
   } as jest.Mocked<CompanionGateway>;
 }
+
+/** A v_supply row (it-5): Metformin, 4 left at 2 a day, low. */
+export function supplyRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    medication_id: MED_ID,
+    owner_id: OWNER_ID,
+    name: 'Metformin',
+    dosage: '500 mg',
+    form: 'tablet',
+    is_as_needed: false,
+    stopped_at: null,
+    remaining_units: 4,
+    refill_threshold_days: 3,
+    last_refill_at: '2026-11-10T01:00:00Z',
+    is_tracked: true,
+    doses_per_day: 2,
+    days_remaining: 2,
+    is_low: true,
+    is_out: false,
+    ...overrides,
+  };
+}

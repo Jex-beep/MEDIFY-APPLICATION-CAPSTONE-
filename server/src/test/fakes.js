@@ -13,6 +13,8 @@ export function createFakeRepo({
   devices = {},
   timingRow = null,
   issue = null,
+  lowStock = [],
+  claim = null,
 } = {}) {
   const claimedPrompts = new Set()
   const issuedStages = new Set()
@@ -20,6 +22,22 @@ export function createFakeRepo({
   const promptDelivery = []
   const missed = []
   const topUps = []
+  const claimCalls = []
+  const claimedLowStock = new Set()
+
+  /**
+   * Plays claim_low_stock_warning. `claim(medicationId)` may script a result (or throw);
+   * otherwise the fake claims once per medication for owner "rosa", like the stamp.
+   */
+  function defaultClaim(medicationId) {
+    if (claimedLowStock.has(medicationId)) return { claimed: false, reason: 'already_notified' }
+    claimedLowStock.add(medicationId)
+    return {
+      claimed: true,
+      owner_id: 'rosa',
+      payload: { medication_name: 'Metformin', remaining_units: 4, days_remaining: 2, is_out: false },
+    }
+  }
 
   /**
    * Plays issue_companion_alert. `issue(call)` may script a result (or throw); otherwise the
@@ -48,7 +66,7 @@ export function createFakeRepo({
   }
 
   return {
-    calls: { issueCalls, promptDelivery, missed, topUps },
+    calls: { issueCalls, promptDelivery, missed, topUps, claimCalls },
 
     async readTimingRow() {
       return timingRow
@@ -71,6 +89,15 @@ export function createFakeRepo({
     async issueCompanionAlert(call, now) {
       issueCalls.push({ ...call, now })
       return issue ? issue(call) : defaultIssue(call)
+    },
+
+    async findLowStockMedications() {
+      return lowStock
+    },
+
+    async claimLowStockWarning(medicationId, now) {
+      claimCalls.push({ medicationId, now })
+      return claim ? claim(medicationId) : defaultClaim(medicationId)
     },
 
     async markPromptDelivery(doseEventId, status) {

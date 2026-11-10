@@ -13,6 +13,8 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'children'> & {
   isWide: boolean;
   /** Unread alerts plus requests (it-4 D14); 0 hides the badge. */
   badgeCount?: number;
+  /** Spoken label while the badge shows; default "{label}, {n} new" (it-5: "Supply, 1 need a refill"). */
+  badgeLabel?: string;
 };
 
 const ICON_SIZE = 24;
@@ -23,12 +25,20 @@ const INDICATOR = 3;
  * Tab used inside `TabTrigger asChild`, which passes `isFocused` and the press handlers.
  * Wide: text tab with an underline. Mobile: icon over a 14 pt label with a top bar (D7).
  */
-export function TabButton({ label, icon, isWide, badgeCount = 0, isFocused = false, ...rest }: TabButtonProps) {
+export function TabButton({
+  label,
+  icon,
+  isWide,
+  badgeCount = 0,
+  badgeLabel,
+  isFocused = false,
+  ...rest
+}: TabButtonProps) {
   const hasBadge = badgeCount > 0;
   const badge = hasBadge ? <CountBadge count={badgeCount} size="sm" /> : null;
   const a11y = {
     accessibilityRole: 'tab' as const,
-    accessibilityLabel: hasBadge ? `${label}, ${badgeCount} new` : label,
+    accessibilityLabel: hasBadge ? (badgeLabel ?? `${label}, ${badgeCount} new`) : label,
     accessibilityState: { selected: isFocused },
   };
 

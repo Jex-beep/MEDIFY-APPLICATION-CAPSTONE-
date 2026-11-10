@@ -6,7 +6,7 @@
 --
 -- Every demo account signs in with its mobile number and the password
 -- "medify-demo" (docs/dev/local-backend.md):
---   0917 000 0001  Rosa Dela Cruz  active, with medicines
+--   0917 000 0001  Rosa Dela Cruz  active, with medicines and supply counts
 --   0917 000 0002  Miguel Santos   active
 --   0917 000 0003  Ana Reyes       deactivated          (Reactivate prompt)
 --   0917 000 0004  Ben Cruz        deletion requested   (Cancel deletion prompt)
@@ -131,6 +131,27 @@ begin
            source = 'web', client_recorded_at = v_today + interval '8 hours 3 minutes'
      where medication_id = v_metformin and scheduled_for = v_today + interval '8 hours';
   end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Supply (iteration 5), counted by Rosa AFTER the 08:03 confirmation, so Metformin
+-- shows 4 left (running low at 2 a day), Amlodipine 42 (warn 5 days before), and
+-- Paracetamol 20 (as needed). Amoxicillin and Vitamin D are not counted yet.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_rosa uuid := 'a0000000-0000-4000-8000-000000000001';
+  v_amlodipine uuid;
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_rosa, 'role', 'authenticated')::text, true);
+  perform record_refill((select id from medications where owner_id = v_rosa and name = 'Metformin'), 4);
+  v_amlodipine := (select id from medications where owner_id = v_rosa and name = 'Amlodipine');
+  perform record_refill(v_amlodipine, 42);
+  perform set_supply_threshold(v_amlodipine, 5);
+  perform record_refill((select id from medications where owner_id = v_rosa and name = 'Paracetamol'), 20);
+  perform set_config('request.jwt.claims', '', true);
 end
 $$;
 

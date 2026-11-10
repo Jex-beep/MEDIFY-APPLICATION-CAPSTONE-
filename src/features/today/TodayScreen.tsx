@@ -6,6 +6,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
 import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
+import { SupplyLowBanner } from '@/features/supply/SupplyLowBanner';
 import type { DoseView } from '@/data/types';
 import {
   buildTodayView,
@@ -132,6 +133,7 @@ export function TodayScreen() {
           <TodayHeader displayName={day.profile.displayName} date={now} />
           <AccountStatusBanner />
           <CompanionAlertBanner />
+          <SupplyLowBanner />
           {day.doses.length > 0 && (
             <StatusCounters
               counts={countByBucket(day.doses)}

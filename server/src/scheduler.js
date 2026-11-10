@@ -48,6 +48,16 @@ export function createScheduler({
     }
   }
 
+  async function dispatchLowStock(now) {
+    if (!lowStockDispatcher) return { sent: 0, deferred: 0, failed: 0 }
+    try {
+      return await lowStockDispatcher.dispatch(now)
+    } catch (error) {
+      logger.error(`[scheduler] refill warnings failed: ${error.message}`)
+      return { sent: 0, deferred: 0, failed: 1 }
+    }
+  }
+
   async function runOnce() {
     if (running) {
       logger.warn('[scheduler] previous pass still running, skipping this tick')
@@ -63,13 +73,6 @@ export function createScheduler({
       const prompts = await promptDispatcher.dispatch(doses, startedAt)
       const alerts = await alertDispatcher.dispatch(doses, startedAt)
 
-      // Supply warnings are independent of any dose, so they read their own
-      // set. Kept inside the same pass so there is still exactly one place
-      // time-dependent work happens (NFR-11).
-      const lowStock = lowStockDispatcher
-        ? await lowStockDispatcher.dispatch(startedAt)
-        : { sent: 0, deferred: 0, failed: 0 }
-
       // Record what is now definitively late. This changes no alerting — that
       // has already happened — but it lets the day's list say so plainly.
       const overdue = doses
@@ -80,6 +83,10 @@ export function createScheduler({
         )
         .map((row) => row.id)
       const missed = await repo.markMissed(overdue)
+
+      // Supply warnings come after the time-critical work (it-5 D6), read their own set,
+      // and can never abort the pass: a failure here is logged and counted.
+      const lowStock = await dispatchLowStock(startedAt)
 
       // After the time-critical work, so a slow top-up never delays an alert.
       const toppedUp = await topUpIfDue(startedAt)

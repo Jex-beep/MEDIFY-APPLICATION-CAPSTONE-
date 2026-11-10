@@ -1,10 +1,5 @@
-import { PlaceholderScreen } from '@/components/shell/PlaceholderScreen';
+import { SupplyScreen } from '@/features/supply/SupplyScreen';
 
 export default function SupplyRoute() {
-  return (
-    <PlaceholderScreen
-      title="Supply"
-      description="You will see how many doses you have left and when it is time to get more."
-    />
-  );
+  return <SupplyScreen />;
 }

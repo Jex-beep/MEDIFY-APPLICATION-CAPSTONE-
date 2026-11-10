@@ -8,13 +8,18 @@ import { TabButton } from '@/components/shell/TabButton';
 import { AccountStatusDialog } from '@/features/auth/AccountStatusDialog';
 import { CompanionsProvider } from '@/features/companions/CompanionsProvider';
 import { useCompanions } from '@/features/companions/use-companions';
+import { SupplyProvider } from '@/features/supply/SupplyProvider';
+import { useSupply } from '@/features/supply/use-supply';
+import { supplyBadgeLabel } from '@/domain/supply-copy';
 import { useLayout } from '@/hooks/use-layout';
 import { palette, spacing } from '@/theme';
 
 export default function TabsLayout() {
   return (
     <CompanionsProvider>
-      <TabsShell />
+      <SupplyProvider>
+        <TabsShell />
+      </SupplyProvider>
     </CompanionsProvider>
   );
 }
@@ -24,6 +29,12 @@ function TabsShell() {
   const insets = useSafeAreaInsets();
   const { unreadCount, incomingCount } = useCompanions();
   const companionsBadge = unreadCount + incomingCount;
+  const { lowCount } = useSupply();
+  const badgeFor = (name: string) => {
+    if (name === 'companions') return { badgeCount: companionsBadge };
+    if (name === 'supply') return { badgeCount: lowCount, badgeLabel: supplyBadgeLabel(lowCount) };
+    return { badgeCount: 0 };
+  };
 
   // TabList must be an immediate child of Tabs and define every tab.
   const triggers = NAV_ITEMS.map((item) => (
@@ -32,7 +43,7 @@ function TabsShell() {
         label={item.label}
         icon={item.icon}
         isWide={isWide}
-        badgeCount={item.name === 'companions' ? companionsBadge : 0}
+        {...badgeFor(item.name)}
       />
     </TabTrigger>
   ));

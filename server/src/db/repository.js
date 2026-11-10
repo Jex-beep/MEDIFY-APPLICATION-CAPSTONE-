@@ -99,33 +99,33 @@ export function createRepository(env) {
       if (error) throw error
     },
 
-    /** Active medications whose supply has fallen below its threshold (FR-37). */
+    /**
+     * Active, counted medications of active accounts whose supply is at or below the
+     * threshold and not yet warned about (FR-37). A pre-filter only: the claim re-checks.
+     */
     async findLowStockMedications() {
       const { data, error } = await client
         .from('v_inventory_status')
         .select('*')
         .eq('is_low_stock', true)
+        .is('low_stock_notified_at', null)
       if (error) throw error
       return data ?? []
     },
 
     /**
-     * Claims the right to warn about one medication's supply.
-     *
-     * The conditional update is the claim: only the caller that flips a null
-     * timestamp gets a row back, so two overlapping passes cannot both warn.
-     * record_refill() sets it back to null, which is what allows a second
-     * warning after the supply has run down again.
+     * Asks the database to claim one refill warning (it-5 D5). It locks the medicine and
+     * its supply, re-checks low / unwarned / active / quiet hours, and stamps the claim in
+     * one transaction, so a refill that lands first is never stamped as warned (C29).
+     * Returns { claimed: false, reason } or { claimed: true, owner_id, payload }.
      */
     async claimLowStockWarning(medicationId, now) {
-      const { data, error } = await client
-        .from('inventory')
-        .update({ low_stock_notified_at: now.toISOString() })
-        .eq('medication_id', medicationId)
-        .is('low_stock_notified_at', null)
-        .select('medication_id')
+      const { data, error } = await client.rpc('claim_low_stock_warning', {
+        p_medication_id: medicationId,
+        p_now: now.toISOString(),
+      })
       if (error) throw error
-      return (data ?? []).length > 0
+      return data
     },
 
     /**

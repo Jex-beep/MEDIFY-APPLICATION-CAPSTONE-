@@ -1,8 +1,11 @@
 /**
  * One realtime channel per signed-in user (plan D10, it-4 D13). Changes to the user's doses or medicines
  * on any device trigger a debounced reload signal; this device's own writes call `emit()`
- * directly, so the UI never waits for the round trip. RLS select policies scope the changes to
- * the owner; DELETE events are not filtered, which is harmless for a reload signal.
+ * directly, so the UI never waits for the round trip. RLS select policies scope INSERT and
+ * UPDATE events to the owner. DELETE events are never subscribed: Realtime does not check them
+ * against RLS, so they would carry other accounts' row ids (it-5 review). Every delete in the
+ * schema comes with an INSERT/UPDATE on a subscribed row (the medicine, the pairing), which
+ * triggers the same reload.
  */
 export const REALTIME_DEBOUNCE_MS = 300;
 
@@ -66,23 +69,23 @@ export class RealtimeHub implements Hub {
     if (this.userId === userId && this.phone === phone && this.channel) return;
     this.stop();
     const onChange = () => this.schedule();
-    const filter = (table: string, column: string, value: string) => ({
-      event: '*',
-      schema: 'public',
-      table,
-      filter: `${column}=eq.${value}`,
-    });
+    const EVENTS = ['INSERT', 'UPDATE'] as const;
+    const filter = (table: string, column: string, value: string) =>
+      EVENTS.map((event) => ({ event, schema: 'public', table, filter: `${column}=eq.${value}` }));
     // One channel. Companion changes (it-4 D13): my pairings either way, requests to my
     // verified number ("+" needs no escaping in a filter value), my notices, and the signals
     // of the people I look out for. RLS scopes every event to what I may read.
     const filters = [
-      filter('dose_events', 'owner_id', userId),
-      filter('medications', 'owner_id', userId),
-      filter('pairings', 'primary_user_id', userId),
-      filter('pairings', 'companion_id', userId),
-      ...(phone ? [filter('pairings', 'invited_phone', phone)] : []),
-      filter('notices', 'recipient_id', userId),
-      filter('pairing_signals', 'companion_id', userId),
+      ...filter('dose_events', 'owner_id', userId),
+      ...filter('medications', 'owner_id', userId),
+      ...filter('pairings', 'primary_user_id', userId),
+      ...filter('pairings', 'companion_id', userId),
+      ...(phone ? filter('pairings', 'invited_phone', phone) : []),
+      ...filter('notices', 'recipient_id', userId),
+      ...filter('pairing_signals', 'companion_id', userId),
+      // Supply (it-5 D4/D9): inventory has no owner column, so there is no filter. Realtime
+      // checks the inventory RLS policy per subscriber, so each account hears only its own.
+      ...EVENTS.map((event) => ({ event, schema: 'public', table: 'inventory' })),
     ];
     // A fresh topic every time: removeChannel() is asynchronous, and realtime-js returns the
     // EXISTING channel for a topic it still holds. Reusing "medify-{user}" on a restart (the

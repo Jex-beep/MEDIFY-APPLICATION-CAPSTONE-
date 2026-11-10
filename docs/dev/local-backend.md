@@ -10,13 +10,15 @@ You need Docker running. The Supabase CLI runs through `npx`; no global install 
 npx supabase@latest start      # or: npm run db:start
 npx supabase@latest status     # prints the API URL and the anon key
 npx supabase@latest db reset   # WIPES local data, re-applies every migration, runs supabase/seed.sql
-npm run db:verify              # schema_verification.sql + companions_verification_1/_2.sql: every check raises on failure
+npm run db:verify              # schema_verification.sql + companions_verification_1/_2.sql + supply_verification_1/_2.sql: every check raises on failure
 npm run db:seed                # re-run the demo data at any time (re-runnable)
 ```
 
 - After changing `supabase/config.toml`, restart the stack: `npx supabase@latest stop` then `npx supabase@latest start`.
 - `db:verify` can be run repeatedly. It creates and deletes its own test users and never touches the demo accounts.
 - New migrations: `npx supabase@latest migration up` applies only the pending ones. Never edit a migration that has already been applied.
+
+**Troubleshooting: `start` stops with "container is not ready: unhealthy".** On Windows, a slow container (usually Studio or pg-meta) can miss its health check under load, and the CLI then stops the whole stack. Only in that case, start it with `npx supabase@latest start --ignore-health-check`, then run `npx supabase@latest status`: the API URL and the database must be listed as up before you use the app or run `db:verify`. Use the plain `start` normally.
 
 ## 2. App configuration (`.env.local`)
 
@@ -46,7 +48,7 @@ Every demo account uses the password **`medify-demo`**.
 
 | Mobile number | Name | Account state | What you see |
 |---|---|---|---|
-| 0917 000 0001 | Rosa Dela Cruz | active | Medicines of every regimen; Metformin 8:00 am confirmed at 8:03 am (once it is past 8:03 am); Prednisone under Stopped. Companion: Miguel (active). A request from Miguel to be his companion. Her own request to 0917 000 0011. |
+| 0917 000 0001 | Rosa Dela Cruz | active | Medicines of every regimen; Metformin 8:00 am confirmed at 8:03 am (once it is past 8:03 am); Prednisone under Stopped. Companion: Miguel (active). A request from Miguel to be his companion. Her own request to 0917 000 0011. Supply: Metformin 4 left (running low), Amlodipine 42 (warns 5 days before), Paracetamol 20 (as needed); Amoxicillin and Vitamin D not counted yet. |
 | 0917 000 0002 | Miguel Santos | active | No medicines. Looks out for Rosa (active) and Ana (account not active). One "not confirmed" alert about Rosa, and Ana's suspension notice, in Alerts. |
 | 0917 000 0003 | Ana Reyes | deactivated | "Reactivate your account?" prompt over Today |
 | 0917 000 0004 | Ben Cruz | deletion requested (20 days) | "Cancel account deletion?" prompt with the date |
@@ -62,6 +64,7 @@ The local stack sends no real SMS. These numbers accept the code **`123456`** (`
 - 0917 000 0011
 - 0917 000 0012
 - 0917 000 0013 and 0917 000 0014 (used by the companions integration test)
+- 0917 000 0015 (used by the supply integration test)
 
 Any other number fails with "We could not send the SMS." To reuse a test number, delete its user in Studio (http://127.0.0.1:54323, Authentication), or run `npx supabase@latest db reset`.
 
@@ -86,13 +89,23 @@ The seed gives Miguel one alert about Rosa: her latest dose today whose grace ha
 
 With the scheduler running (section 5), alerts for new missed doses arrive in Alerts within a minute of grace ending. Push is attempted only for companions with a registered device; the in-app notice is the delivery.
 
+### Supply walkthrough
+
+1. Sign in as Rosa (0917 000 0001). The Supply tab shows a badge of 1, and Today shows "Metformin is running low" with "Go to Supply".
+2. Supply lists Metformin (4 left, about 2 days), Amlodipine (42 left, about 6 weeks, warns 5 days before), Paracetamol (20 left, taken when needed, so no estimate), and Amoxicillin and Vitamin D as "Not counted yet". Prednisone is stopped, so it is not listed.
+3. "I collected a refill" on Metformin, enter 60, Save: "Refill saved". The badge and the banner go away.
+4. Confirm a due Metformin dose on Today: Supply shows one fewer at once, and in any other window signed in as Rosa. Undo gives exactly that one back. A dose is never blocked because the count is 0.
+5. Sign in as Miguel and open Rosa's medicines: companions never see supply.
+
+The in-app banner and badge always show while a medicine is low. The scheduler (section 5) also sends a device notification, once per low spell, only between 8 am and 8 pm in the account's timezone; outside those hours it waits. Recording a new count clears it, so the next low spell is warned about again.
+
 ## 4. Demo data without Supabase
 
-Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions` switches the demo day. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
+Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions` switches the demo day. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Every scenario except `empty` has the same supply counts: Metformin 4, Amlodipine 42 and Paracetamol 20 (others not counted). Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
 
 ## 5. The scheduler (missed doses and companion alerts)
 
-The server in `server/` marks doses missed, sends companion alerts, and tops up every account's doses hourly. It needs the **service-role** key:
+The server in `server/` marks doses missed, sends companion alerts and refill warnings, and tops up every account's doses hourly. It needs the **service-role** key:
 
 ```bash
 cp server/.env.example server/.env   # then set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
@@ -110,6 +123,6 @@ npm run server:test                 # scheduler tests
 MEDIFY_INT=1 npm run test:int       # integration tests against the running local stack
 ```
 
-The integration tests sign up 0917 000 0010, 0013 and 0014. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
+The integration tests sign up 0917 000 0010, 0013, 0014 and 0015. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
 
 > Testing two accounts in one browser: sign in with "Remember me" off in each tab (each tab keeps its own session). With "Remember me" on, tabs share one saved session, so the last sign-in applies to every tab.

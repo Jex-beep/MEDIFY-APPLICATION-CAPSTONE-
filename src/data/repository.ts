@@ -5,6 +5,7 @@ import type {
   Pairing,
   PersonView,
 } from './companion-types';
+import type { SupplyErrorCode, SupplyItem } from './supply-types';
 import type {
   DayDoses,
   DoseView,
@@ -69,10 +70,21 @@ export interface NoticeRepository {
   subscribe(listener: () => void): () => void;
 }
 
+/** Supply (it-5 D9): counts, refills and the warning threshold. Owner only. */
+export interface SupplyRepository {
+  /** Active medicines only, sorted for the Supply screen. */
+  list(): Promise<SupplyItem[]>;
+  /** The count the user has now (absolute). The first count starts tracking. */
+  recordCount(medicationId: string, count: number): Promise<Result<SupplyItem, SupplyErrorCode>>;
+  setThreshold(medicationId: string, days: number): Promise<Result<SupplyItem, SupplyErrorCode>>;
+  subscribe(listener: () => void): () => void;
+}
+
 export interface Repositories {
   doses: DoseRepository;
   medicines: MedicineRepository;
   companions: CompanionRepository;
   notices: NoticeRepository;
+  supply: SupplyRepository;
   clock: Clock;
 }

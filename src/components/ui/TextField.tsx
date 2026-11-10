@@ -25,6 +25,8 @@ export type TextFieldProps = {
   action?: ReactNode;
   /** Red border without an inline message (the error is shown elsewhere, e.g. sign in). */
   isInvalid?: boolean;
+  /** Spoken name when it should say more than the visible label (e.g. which medicine). */
+  accessibilityLabel?: string;
   ref?: Ref<TextInputInstance>;
 } & Pick<
   TextInputProps,
@@ -53,12 +55,14 @@ export function TextField({
   trailing,
   action,
   isInvalid = false,
+  accessibilityLabel,
   ref,
   ...inputProps
 }: TextFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
   const id = useId();
-  const spoken = error ? `${label}. ${error}` : label;
+  const name = accessibilityLabel ?? label;
+  const spoken = error ? `${name}. ${error}` : name;
   return (
     <View style={styles.field}>
       <AppText variant="label" nativeID={`${id}-label`}>

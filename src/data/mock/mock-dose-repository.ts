@@ -19,6 +19,13 @@ import { MockCompanionStore } from './mock-companion-store';
 import { MockStore } from './mock-store';
 import { buildScenario, type ScenarioName } from './scenarios';
 
+/** A dose write, so the mock supply can follow the log exactly (it-5 D2/D9). */
+export interface DoseRecorded {
+  medicationId: string;
+  doseId: string;
+  status: DoseEventStatus;
+}
+
 const STOPPED_MESSAGE =
   'This medicine has been stopped, so this dose can no longer be recorded.';
 
@@ -48,6 +55,7 @@ export class MockDoseRepository implements DoseRepository {
   private readonly companionActiveSince: () => Date | undefined;
   /** The day scenarios resolve against; fixed in tests so midnight cannot split a test. */
   private readonly scenarioDay: () => Date;
+  private readonly onDoseRecorded: (event: DoseRecorded) => void;
 
   constructor(
     clock: ScenarioClock,
@@ -55,12 +63,14 @@ export class MockDoseRepository implements DoseRepository {
     scenarioName: ScenarioName | null = null,
     companionActiveSince: () => Date | undefined = () => undefined,
     scenarioDay: () => Date = () => startOfDay(new Date()),
+    onDoseRecorded: (event: DoseRecorded) => void = () => {},
   ) {
     this.clock = clock;
     this.store = store;
     this.scenarioName = scenarioName;
     this.companionActiveSince = companionActiveSince;
     this.scenarioDay = scenarioDay;
+    this.onDoseRecorded = onDoseRecorded;
     this.clock.reset(store.get().baseTime);
   }
 
@@ -207,6 +217,8 @@ export class MockDoseRepository implements DoseRepository {
       status,
       recordedAt: now.toISOString(),
     };
+    // Supply first, so Today and Supply reload on the same signal with the new count.
+    this.onDoseRecorded({ medicationId: view.medication.id, doseId: view.id, status });
     this.store.update((data) => ({ ...data, events: [...data.events, event] }));
     const updated = this.findView(view.id, now);
     return updated ? { ok: true, data: updated } : this.notFound(view.id);

@@ -1,4 +1,6 @@
-import { profileFrom } from './supabase-auth-repository';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { profileFrom, SupabaseAuthRepository } from './supabase-auth-repository';
 
 const row = { id: 'u1', display_name: 'Ana Reyes', contact_number: '639170000003' };
 
@@ -22,5 +24,19 @@ describe('profileFrom (review round 1: never fail open)', () => {
 
   it('throws on an unknown state instead of reading it as active', () => {
     expect(() => profileFrom(row, { state: 'suspended', deletion_due_at: null }, undefined)).toThrow();
+  });
+});
+
+describe('SupabaseAuthRepository.getSession (it-5 D11)', () => {
+  const repoWith = (result: unknown) =>
+    new SupabaseAuthRepository({ auth: { getSession: async () => result } } as unknown as SupabaseClient);
+
+  it('throws when supabase-js returns an error, so a failed refresh is not a sign-out', async () => {
+    await expect(repoWith({ data: { session: null }, error: new Error('fetch failed') }).getSession()).rejects.toThrow();
+  });
+
+  it('a null session with no error is signed out; a session gives its user id', async () => {
+    await expect(repoWith({ data: { session: null }, error: null }).getSession()).resolves.toBeNull();
+    await expect(repoWith({ data: { session: { user: { id: 'u1' } } }, error: null }).getSession()).resolves.toEqual({ userId: 'u1' });
   });
 });

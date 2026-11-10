@@ -36,15 +36,35 @@ describe('RealtimeHub (plan D10)', () => {
     hub.start('user-1');
     expect(channels).toHaveLength(1);
     expect(channels[0].name).toBe('medify-user-1-1');
+    const owned = (table: string, filter: string) =>
+      (['INSERT', 'UPDATE'] as const).map((event) => ({ event, schema: 'public', table, filter }));
     expect(channels[0].filters).toEqual([
-      { event: '*', schema: 'public', table: 'dose_events', filter: 'owner_id=eq.user-1' },
-      { event: '*', schema: 'public', table: 'medications', filter: 'owner_id=eq.user-1' },
-      { event: '*', schema: 'public', table: 'pairings', filter: 'primary_user_id=eq.user-1' },
-      { event: '*', schema: 'public', table: 'pairings', filter: 'companion_id=eq.user-1' },
-      { event: '*', schema: 'public', table: 'notices', filter: 'recipient_id=eq.user-1' },
-      { event: '*', schema: 'public', table: 'pairing_signals', filter: 'companion_id=eq.user-1' },
+      ...owned('dose_events', 'owner_id=eq.user-1'),
+      ...owned('medications', 'owner_id=eq.user-1'),
+      ...owned('pairings', 'primary_user_id=eq.user-1'),
+      ...owned('pairings', 'companion_id=eq.user-1'),
+      ...owned('notices', 'recipient_id=eq.user-1'),
+      ...owned('pairing_signals', 'companion_id=eq.user-1'),
+      { event: 'INSERT', schema: 'public', table: 'inventory' },
+      { event: 'UPDATE', schema: 'public', table: 'inventory' },
     ]);
     expect(channels[0].channel.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('never subscribes to DELETE or "*" on any table (DELETE skips RLS; it-5 review)', () => {
+    const { client, channels } = fakeClient();
+    new RealtimeHub(() => client).start('user-1', '+639170000011');
+    expect(channels[0].filters.map((f) => f.event).filter((e) => e !== 'INSERT' && e !== 'UPDATE')).toEqual([]);
+  });
+
+  it('listens to inventory with no filter (RLS scopes it) and never to its DELETEs (it-5 D9)', () => {
+    const { client, channels } = fakeClient();
+    const hub = new RealtimeHub(() => client);
+    hub.start('user-1', '+639170000011');
+    expect(channels).toHaveLength(1);
+    const inventory = channels[0].filters.filter((f) => f.table === 'inventory');
+    expect(inventory.map((f) => f.event)).toEqual(['INSERT', 'UPDATE']);
+    expect(inventory.every((f) => f.filter === undefined)).toBe(true);
   });
 
   it('adds the invited_phone filter when the number is known, still on one channel (it-4 D13)', () => {
@@ -56,12 +76,12 @@ describe('RealtimeHub (plan D10)', () => {
     expect(channels).toHaveLength(2);
     expect(removed).toEqual([channels[0].channel]);
     const pairingFilters = channels[1].filters.filter((f) => f.table === 'pairings').map((f) => f.filter);
-    expect(pairingFilters).toEqual([
+    expect([...new Set(pairingFilters)]).toEqual([
       'primary_user_id=eq.user-1',
       'companion_id=eq.user-1',
       'invited_phone=eq.+639170000011',
     ]);
-    expect(channels[1].filters.filter((f) => f.table === 'pairings')).toHaveLength(3);
+    expect(channels[1].filters.filter((f) => f.table === 'pairings')).toHaveLength(6);
   });
 
   it('debounces a burst of changes into one emit', () => {

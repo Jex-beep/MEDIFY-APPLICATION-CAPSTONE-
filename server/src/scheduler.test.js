@@ -197,3 +197,46 @@ describe('topping up the dose horizon (C7)', () => {
     expect(second.toppedUp).toBe(3)
   })
 })
+
+describe('refill warnings in the pass (it-5 D6)', () => {
+  function withLowStock(lowStockDispatcher, repo = createFakeRepo({ doses: [makeSchedulerRow()] })) {
+    const order = []
+    const markMissed = repo.markMissed
+    repo.markMissed = async (ids) => {
+      order.push('markMissed')
+      return markMissed(ids)
+    }
+    const scheduler = createScheduler({
+      repo,
+      timing: DEFAULT_TIMING,
+      promptDispatcher: { dispatch: vi.fn().mockResolvedValue({ sent: 0, failed: 0 }) },
+      alertDispatcher: { dispatch: vi.fn().mockResolvedValue({ sent: 0, escalated: 0, failed: 0 }) },
+      lowStockDispatcher: {
+        dispatch: async (now) => {
+          order.push('lowStock')
+          return lowStockDispatcher(now)
+        },
+      },
+      logger: silentLogger,
+      clock: () => at(20),
+    })
+    return { scheduler, repo, order }
+  }
+
+  test('markMissed runs before the refill warnings', async () => {
+    const { scheduler, order } = withLowStock(async () => ({ sent: 1, deferred: 0, failed: 0 }))
+    const result = await scheduler.runOnce()
+    expect(order).toEqual(['markMissed', 'lowStock'])
+    expect(result.lowStock.sent).toBe(1)
+  })
+
+  test('a refill-warning failure does not prevent markMissed or fail the pass', async () => {
+    const { scheduler, repo } = withLowStock(async () => {
+      throw new Error('boom')
+    })
+    const result = await scheduler.runOnce()
+    expect(repo.calls.missed).toEqual(['dose-1'])
+    expect(result.error).toBeUndefined()
+    expect(result.lowStock.failed).toBe(1)
+  })
+})

@@ -2,31 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { authRepository, realtime, sessionHooks } from '@/data';
-import type { AccountProfile, AuthSession } from '@/data/auth/auth-repository';
-import { normalizePhMobile } from '@/lib/phone';
+import type { AccountProfile } from '@/data/auth/auth-repository';
 import { watchAppLifecycle } from '@/lib/supabase/app-lifecycle';
 
+import { createSessionController, SIGNED_OUT, type SessionController } from './session-controller';
 import { AuthContext, type AuthContextValue, type AuthState } from './use-auth';
-
-const SIGNED_OUT: AuthState = {
-  status: 'signedOut',
-  profile: null,
-  needsWelcome: false,
-  pendingPhone: null,
-  pendingName: null,
-  isStatusPromptDismissed: false,
-};
-
-const PROFILE_RETRY_MS = 1000;
-
-/** The account, retried once; null when it still cannot be loaded. */
-async function loadProfile(): Promise<AccountProfile | null> {
-  const attempt = () => authRepository.getProfile().catch(() => null);
-  const first = await attempt();
-  if (first) return first;
-  await new Promise((resolve) => setTimeout(resolve, PROFILE_RETRY_MS));
-  return attempt();
-}
 
 function deviceTimezone(): string {
   try {
@@ -39,54 +19,19 @@ function deviceTimezone(): string {
 /** Session, profile and the sign-up flow for the whole app (plan D11). */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ ...SIGNED_OUT, status: 'loading' });
-  const userId = useRef<string | null>(null);
+  const controller = useRef<SessionController | null>(null);
 
   useEffect(() => {
-    let isStale = false;
-    const enter = async (session: AuthSession | null) => {
-      if (!session) {
-        userId.current = null;
-        realtime.stop();
-        sessionHooks.onSignedOut();
-        if (!isStale) setState((prev) => ({ ...SIGNED_OUT, pendingPhone: prev.pendingPhone, pendingName: prev.pendingName }));
-        return;
-      }
-      const isNewUser = userId.current !== session.userId;
-      userId.current = session.userId;
-      realtime.start(session.userId);
-      const profile = await loadProfile();
-      if (isStale) return;
-      // Requests addressed to this verified number arrive live too (it-4 D13).
-      if (profile?.phone) realtime.start(session.userId, normalizePhMobile(profile.phone));
-      if (profile?.state === 'adminDeactivated') {
-        await authRepository.signOut();
-        return;
-      }
-      // Never sign in with an unknown account state: the "alerts are off" banner depends on it.
-      setState((prev) => ({
-        ...prev,
-        status: profile ? 'signedIn' : 'unavailable',
-        profile,
-        isStatusPromptDismissed: isNewUser ? false : prev.isStatusPromptDismissed,
-      }));
-    };
-    authRepository.getSession().then(enter, () => enter(null));
-    // GoTrue warns against awaiting other auth calls inside its callback, so defer the work.
-    // The event may come from ANOTHER tab (GoTrue broadcasts auth events across tabs of one
-    // origin), carrying that tab's account. Tabs keep their own session when "Remember me" is
-    // off, so never trust the payload: re-read this tab's session, and put this tab's token
-    // back on the realtime socket (the broadcast also replaced it there).
-    const unsubscribe = authRepository.onSessionChange(() => {
-      setTimeout(() => {
-        authRepository
-          .getSession()
-          .catch(() => null)
-          .then((own) => {
-            realtime.refreshAuth();
-            return enter(own);
-          });
-      }, 0);
+    // Session lifecycle (it-5 D11): one join per auth event, errors are not sign-outs,
+    // stale results are dropped, and a direct account switch clears the previous account.
+    const session = createSessionController({
+      auth: authRepository,
+      hub: realtime,
+      onSignedOut: sessionHooks.onSignedOut,
+      setState,
     });
+    controller.current = session;
+    void session.mount();
     const stopLifecycle = watchAppLifecycle(
       {
         platform: Platform.OS === 'web' ? 'web' : 'native',
@@ -100,10 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     );
     return () => {
-      isStale = true;
-      unsubscribe();
+      session.dispose();
       stopLifecycle();
-      realtime.stop();
     };
   }, []);
 
@@ -155,12 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     dismissStatusPrompt: () => setState((prev) => ({ ...prev, isStatusPromptDismissed: true })),
     retryProfile: async () => {
-      const profile = await loadProfile();
-      if (profile?.state === 'adminDeactivated') {
-        await authRepository.signOut();
-        return;
-      }
-      if (profile) setState((prev) => ({ ...prev, status: 'signedIn', profile }));
+      await controller.current?.retry();
     },
   };
 

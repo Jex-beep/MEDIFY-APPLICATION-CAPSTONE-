@@ -43,8 +43,13 @@ export class SupabaseAuthRepository implements AuthRepository {
     this.client = client;
   }
 
+  /**
+   * Throws when supabase-js reports an error (it-5 D11): a refresh that failed on the network
+   * is not a sign-out. A real sign-out is a null session with no error.
+   */
   async getSession(): Promise<AuthSession | null> {
-    const { data } = await this.client.auth.getSession();
+    const { data, error } = await this.client.auth.getSession();
+    if (error) throw new Error('Could not read the session.');
     return toSession(data.session);
   }
 
