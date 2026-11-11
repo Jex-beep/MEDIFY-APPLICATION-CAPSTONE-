@@ -4,8 +4,11 @@ import * as Sharing from 'expo-sharing';
 
 import { CONTEXT } from '@/domain/test-helpers';
 
+import type { DownloadRecord, ExportRecord, ExportResult } from './export/export-record';
+import { PdfLoadError } from './export/pdf-load-error';
 import { SaveRecordForm } from './SaveRecordForm';
 import { fakeRecordRepo } from './test-repo';
+import { DOWNLOAD_FAILED, PDF_LOAD_FAILED } from './use-export-record';
 
 jest.mock('expo-router', () => jest.requireActual('./test-repo').routerMock());
 jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(async () => ({ uri: 'file:///cache/Print-1.pdf', numberOfPages: 1 })) }));
@@ -36,6 +39,9 @@ jest.mock('expo-file-system', () => {
 });
 
 const WEEK = { from: '2026-09-14', to: '2026-09-20' };
+const now = () => new Date(2026, 10, 11, 3, 5, 12);
+/** CONTEXT is "Rosa"; the summary was made at 2026-09-21T08:15 owner time; the device says :12. */
+const FILE = 'Medify-record-Rosa-14-20-Sep-2026-20260921-081512.pdf';
 
 describe('SaveRecordForm (157, 180, D8)', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -52,8 +58,10 @@ describe('SaveRecordForm (157, 180, D8)', () => {
 
   it('makes one PDF for a double tap, then Share or save opens the share sheet once', async () => {
     const repo = fakeRecordRepo();
-    await render(<SaveRecordForm context={CONTEXT} repository={repo} initialRange={WEEK} />);
+    await render(<SaveRecordForm context={CONTEXT} repository={repo} initialRange={WEEK} now={now} />);
     expect(await screen.findByText('14 – 20 Sep 2026 · 2 medicines, 22 doses, 86% on time')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
     expect(screen.getByText('2 doses, with the day and time')).toBeTruthy();
     // Hold the first print open, so the second tap lands while it is still running.
     let finish: (value: { uri: string; numberOfPages: number }) => void = () => {};
@@ -67,13 +75,14 @@ describe('SaveRecordForm (157, 180, D8)', () => {
     expect(Print.printToFileAsync).toHaveBeenCalledTimes(1);
     const html = (Print.printToFileAsync as jest.Mock).mock.calls[0][0].html as string;
     expect(html).toContain('Adherence summary');
+    expect(html).toContain(`<title>${FILE.replace('.pdf', '')}</title>`);
     expect(repo.history).toHaveBeenCalledWith({ kind: 'self' }, expect.objectContaining({ outcome: 'notConfirmed', sort: 'dateAsc', limit: 100 }));
     expect(screen.getByText('Weekly record · PDF')).toBeTruthy();
     // Only the earlier Medify report is cleared from the cache; other files are left alone.
     expect(mockDeleted).toEqual(['Medify-record-1-7-Sep-2026.pdf']);
     await fireEvent.press(screen.getByRole('button', { name: 'Share or save' }));
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledTimes(1));
-    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/Medify-record-14-20-Sep-2026.pdf', {
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(`file:///cache/${FILE}`, {
       mimeType: 'application/pdf',
       UTI: 'com.adobe.pdf',
       dialogTitle: 'Save or share your record',
@@ -85,5 +94,57 @@ describe('SaveRecordForm (157, 180, D8)', () => {
     await render(<SaveRecordForm context={CONTEXT} repository={fakeRecordRepo()} initialRange={WEEK} exporter={exporter} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Save as PDF' }));
     expect(await screen.findByText('Medify could not make the PDF. Try again.')).toBeTruthy();
+  });
+});
+
+describe('SaveRecordForm on the web (extra D-E)', () => {
+  const NAME_RE = /^Medify-record-[A-Za-z0-9-]+\.pdf$/;
+  const web = (downloader: DownloadRecord, exporter: ExportRecord = jest.fn()) =>
+    render(
+      <SaveRecordForm context={CONTEXT} repository={fakeRecordRepo()} initialRange={WEEK} platform="web" now={now}
+        downloader={downloader} exporter={exporter} />,
+    );
+
+  it('Download PDF makes one file for a double tap and says where it went, never "saved"', async () => {
+    let finish: (r: ExportResult) => void = () => {};
+    const downloader = jest.fn<Promise<ExportResult>, Parameters<DownloadRecord>>(() => new Promise((resolve) => (finish = resolve)));
+    const exporter = jest.fn<Promise<ExportResult>, Parameters<ExportRecord>>();
+    await web(downloader, exporter);
+    expect(screen.getByRole('button', { name: 'Print' })).toBeTruthy();
+    const download = screen.getByRole('button', { name: 'Download PDF' });
+    await fireEvent.press(download);
+    await fireEvent.press(download);
+    await waitFor(() => expect(downloader).toHaveBeenCalledTimes(1));
+    // While it runs, neither button can start another export.
+    expect(screen.getByRole('button', { name: 'Print' }).props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByRole('button', { name: 'Print' }));
+    expect(exporter).not.toHaveBeenCalled();
+    const [model, fileName] = downloader.mock.calls[0];
+    expect(fileName).toBe(FILE);
+    expect(fileName).toMatch(NAME_RE);
+    expect(model.documentTitle).toBe(FILE.replace('.pdf', ''));
+    finish({ kind: 'downloaded', fileName });
+    expect(await screen.findByText(`Downloading ${FILE}. Check your Downloads folder.`)).toBeTruthy();
+    expect(screen.queryByText(/saved/i)).toBeNull();
+  });
+
+  it('Print opens the print window with the same unique title', async () => {
+    const exporter = jest.fn<Promise<ExportResult>, Parameters<ExportRecord>>(async () => ({ kind: 'printed' }));
+    await web(jest.fn(), exporter);
+    await fireEvent.press(screen.getByRole('button', { name: 'Print' }));
+    expect(await screen.findByText('If you chose Save as PDF, the file is in your downloads.')).toBeTruthy();
+    const [html, fileName] = exporter.mock.calls[0];
+    expect(fileName).toBe(FILE);
+    expect(html).toContain(`<title>${FILE.replace('.pdf', '')}</title>`);
+  });
+
+  it.each([
+    [new PdfLoadError(), PDF_LOAD_FAILED],
+    [new Error('boom'), DOWNLOAD_FAILED],
+  ])('a failed download (%s) gets a plain message', async (error, message) => {
+    await web(jest.fn(async () => Promise.reject(error)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Download PDF' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/Downloading/)).toBeNull();
   });
 });

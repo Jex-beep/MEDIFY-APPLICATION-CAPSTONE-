@@ -1,7 +1,6 @@
 import {
   containsDay,
   daysIn,
-  exportFileName,
   isSoFar,
   kindOfRange,
   lastCompleteWeek,
@@ -9,6 +8,7 @@ import {
   nextWeek,
   previousMonth,
   previousWeek,
+  rangeFileSegment,
   RANGE_ERRORS,
   rangeLabel,
   recentMonths,
@@ -76,18 +76,18 @@ describe('labels', () => {
     expect(shortRangeLabel(r('2026-09-14', '2026-09-14'), true)).toBe('14 Sep 2026');
   });
 
-  it('exportFileName is ASCII for every shape', () => {
+  it('rangeFileSegment is ASCII for every shape', () => {
     const names = [
-      exportFileName(r('2026-09-14', '2026-09-20')),
-      exportFileName(r('2026-09-28', '2026-10-04')),
-      exportFileName(r('2026-12-28', '2027-01-03')),
-      exportFileName(r('2026-09-14', '2026-09-14')),
+      rangeFileSegment(r('2026-09-14', '2026-09-20')),
+      rangeFileSegment(r('2026-09-28', '2026-10-04')),
+      rangeFileSegment(r('2026-12-28', '2027-01-03')),
+      rangeFileSegment(r('2026-09-14', '2026-09-14')),
     ];
     expect(names).toEqual([
-      'Medify-record-14-20-Sep-2026.pdf',
-      'Medify-record-28-Sep-4-Oct-2026.pdf',
-      'Medify-record-28-Dec-2026-3-Jan-2027.pdf',
-      'Medify-record-14-Sep-2026.pdf',
+      '14-20-Sep-2026',
+      '28-Sep-4-Oct-2026',
+      '28-Dec-2026-3-Jan-2027',
+      '14-Sep-2026',
     ]);
     names.forEach((n) => expect(n).toMatch(/^[\x20-\x7e]+$/));
   });

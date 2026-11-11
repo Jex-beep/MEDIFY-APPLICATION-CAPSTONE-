@@ -2,6 +2,8 @@ import { buildReportModel, type ReportInput } from './record-report';
 import { renderReportHtml } from './record-report-html';
 import { CONTEXT, historyRow, summary157 } from './test-helpers';
 
+const FILE_NAME = 'Medify-record-Rosa-14-20-Sep-2026-20260921-081512.pdf';
+
 const notConfirmed = [
   historyRow({ day: '2026-09-17', localTime: '20:00', outcome: 'notConfirmed' }),
   historyRow({ day: '2026-09-19', localTime: '09:00', outcome: 'notConfirmed', medicationName: 'Amlodipine' }),
@@ -13,6 +15,7 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   notConfirmed,
   notConfirmedTotal: 2,
   options: { includeNotConfirmed: true, includePeriods: true },
+  fileName: FILE_NAME,
   ...over,
 });
 
@@ -27,7 +30,7 @@ describe('renderReportHtml', () => {
     expect(html).not.toMatch(/<script/i);
     expect(html).not.toMatch(/https?:\/\//i);
     expect(html).not.toMatch(/\bsrc=/i);
-    expect(html).toContain('<title>Medify-record-14-20-Sep-2026</title>');
+    expect(html).toContain('<title>Medify-record-Rosa-14-20-Sep-2026-20260921-081512</title>');
   });
 
   it('escapes user input everywhere', () => {

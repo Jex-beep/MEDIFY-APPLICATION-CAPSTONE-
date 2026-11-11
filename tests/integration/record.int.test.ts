@@ -11,6 +11,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { contextFromRow, historyPageFromRow, summaryFromRow } from '../../src/data/supabase/record-row-mapper';
+import { recordFileName } from '../../src/domain/record-file-name';
 import { buildReportModel } from '../../src/domain/record-report';
 import { renderReportHtml } from '../../src/domain/record-report-html';
 
@@ -163,8 +164,13 @@ describeInt(SUITE, () => {
     const html = renderReportHtml(buildReportModel({
       context, summary: s, notConfirmed: missed.rows, notConfirmedTotal: missed.total,
       options: { includeNotConfirmed: true, includePeriods: true },
+      fileName: recordFileName({
+        range: { from: s.from, to: s.to }, displayName: context.displayName,
+        generatedLocal: s.generatedLocal, seconds: 7, fallbackNow: new Date(),
+      }),
     }));
     expect(html).toContain('Int Record A');
+    expect(html).toMatch(/<title>Medify-record-Int-Record-A-[A-Za-z0-9-]+-\d{8}-\d{4}07<\/title>/);
     expect(html).toContain('50%');
     expect(html).toContain('IntRec &lt;b&gt;x&lt;/b&gt;');
     expect(html).not.toContain('<b>x</b>');

@@ -1,4 +1,8 @@
+import type { ReportModel } from '@/domain/record-report';
+
+import { triggerDownload } from './download-file';
 import type { ExportResult } from './export-record';
+import { PdfLoadError } from './pdf-load-error';
 
 /** The frame must load within this long, and is removed after this long at the latest. */
 const TIMEOUT_MS = 60_000;
@@ -65,6 +69,32 @@ export function exportRecord(html: string, fileName: string): Promise<ExportResu
     frame.srcdoc = html;
     doc.body.appendChild(frame);
   });
+}
+
+type PdfRendererModule = typeof import('../pdf/render-record-pdf');
+
+/** The only reference to the PDF maker: an async import, so Metro puts it in its own chunk. */
+const loadPdfRenderer = (): Promise<PdfRendererModule> => import('../pdf/render-record-pdf');
+
+/**
+ * Web "Download PDF" (extra D-E): the PDF maker is loaded on first use (a separate chunk, so
+ * it never weighs down the app), makes the PDF in the page, and the browser saves it straight
+ * to the downloads. Nothing is sent anywhere.
+ */
+export async function downloadRecord(
+  model: ReportModel,
+  fileName: string,
+  load: () => Promise<PdfRendererModule> = loadPdfRenderer,
+): Promise<ExportResult> {
+  let renderer: PdfRendererModule;
+  try {
+    renderer = await load();
+  } catch {
+    throw new PdfLoadError();
+  }
+  const bytes = await renderer.renderRecordPdf(model);
+  triggerDownload(bytes, fileName);
+  return { kind: 'downloaded', fileName };
 }
 
 /** Local files cannot be shared on the web (expo-sharing, SDK 58). */

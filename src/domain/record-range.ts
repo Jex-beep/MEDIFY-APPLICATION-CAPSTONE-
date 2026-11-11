@@ -108,16 +108,14 @@ export function shortRangeLabel(range: DayRange, withYear = false): string {
   return `${a.d} ${DASH} ${b.d} ${SHORT_MONTHS[a.m]}${year}`;
 }
 
-/** "Medify-record-14-20-Sep-2026.pdf"; ASCII only. */
-export function exportFileName(range: DayRange): string {
+/** "14-20-Sep-2026", "28-Sep-4-Oct-2026", "28-Dec-2026-3-Jan-2027", "14-Sep-2026"; ASCII only. */
+export function rangeFileSegment(range: DayRange): string {
   const a = parts(range.from);
   const b = parts(range.to);
-  let middle: string;
-  if (a.y !== b.y) middle = `${a.d}-${SHORT_MONTHS[a.m]}-${a.y}-${b.d}-${SHORT_MONTHS[b.m]}-${b.y}`;
-  else if (a.m !== b.m) middle = `${a.d}-${SHORT_MONTHS[a.m]}-${b.d}-${SHORT_MONTHS[b.m]}-${b.y}`;
-  else if (a.d !== b.d) middle = `${a.d}-${b.d}-${SHORT_MONTHS[a.m]}-${b.y}`;
-  else middle = `${a.d}-${SHORT_MONTHS[a.m]}-${b.y}`;
-  return `Medify-record-${middle}.pdf`;
+  if (a.y !== b.y) return `${a.d}-${SHORT_MONTHS[a.m]}-${a.y}-${b.d}-${SHORT_MONTHS[b.m]}-${b.y}`;
+  if (a.m !== b.m) return `${a.d}-${SHORT_MONTHS[a.m]}-${b.d}-${SHORT_MONTHS[b.m]}-${b.y}`;
+  if (a.d !== b.d) return `${a.d}-${b.d}-${SHORT_MONTHS[a.m]}-${b.y}`;
+  return `${a.d}-${SHORT_MONTHS[a.m]}-${b.y}`;
 }
 
 export type RangeCheck = { ok: true } | { ok: false; error: string };

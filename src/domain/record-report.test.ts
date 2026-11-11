@@ -1,6 +1,8 @@
 import { buildReportModel, generatedText, HOW_TO_READ, REPORT_ROW_CAP, type ReportInput } from './record-report';
 import { CONTEXT, historyRow, summary157 } from './test-helpers';
 
+const FILE_NAME = 'Medify-record-Rosa-14-20-Sep-2026-20260921-081512.pdf';
+
 const notConfirmed = [
   historyRow({ day: '2026-09-17', localTime: '20:00', outcome: 'notConfirmed' }),
   historyRow({ day: '2026-09-19', localTime: '09:00', outcome: 'notConfirmed', medicationName: 'Amlodipine' }),
@@ -12,6 +14,7 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   notConfirmed,
   notConfirmedTotal: 2,
   options: { includeNotConfirmed: true, includePeriods: true },
+  fileName: FILE_NAME,
   ...over,
 });
 
@@ -19,7 +22,7 @@ describe('buildReportModel (161)', () => {
   const m = buildReportModel(input());
 
   it('header, period and the big number', () => {
-    expect(m.documentTitle).toBe('Medify-record-14-20-Sep-2026');
+    expect(m.documentTitle).toBe('Medify-record-Rosa-14-20-Sep-2026-20260921-081512');
     expect(m.generated).toBe('Generated 21 Sep 2026, 8:15 am');
     expect(m.name).toBe('Rosa');
     expect(m.periodLabel).toBe('14 – 20 September 2026');

@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
 import { CheckboxRow } from '@/components/ui/CheckboxRow';
 import { DateStepper } from '@/components/ui/DateStepper';
-import { NoticeBox } from '@/components/ui/NoticeBox';
 import type { RecordContext, RecordSummary } from '@/data/record-types';
 import type { RecordRepository } from '@/data/repository';
 import { doses, previewLine } from '@/domain/record-copy';
@@ -14,13 +12,12 @@ import { fromDayKey } from '@/lib/dates';
 import { palette, radii, spacing } from '@/theme';
 
 import { ExportDoneDialog } from './ExportDoneDialog';
-import type { ExportRecord, ShareRecord } from './export/export-record';
-import { useExportRecord } from './use-export-record';
+import type { DownloadRecord, ExportRecord, ShareRecord } from './export/export-record';
+import { SaveRecordActions } from './SaveRecordActions';
+import { useExportRecord, type ExportMode } from './use-export-record';
 
 export const SAVE_NOTE =
   'Saving this record makes a file on your own device, which you may find useful to bring to your next consultation. A companion you have accepted can see your dose record but cannot change it.';
-export const WEB_HINT = "Your browser's print window opens. Choose Save as PDF as the destination.";
-export const WEB_AFTER = 'If you chose Save as PDF, the file is in your downloads.';
 
 const PREVIEW_MS = 300;
 const TITLES = { week: 'Weekly record', month: 'Monthly record', custom: 'Record' } as const;
@@ -33,7 +30,12 @@ type SaveRecordFormProps = {
   /** After the native "PDF ready" dialog closes. */
   onDone?: () => void;
   exporter?: ExportRecord;
+  downloader?: DownloadRecord;
   share?: ShareRecord;
+  /** Tests only: the device clock (the seconds in the file name). */
+  now?: () => Date;
+  /** Tests only: defaults to the running platform. */
+  platform?: 'web' | 'native';
 };
 
 /** A debounced summary for the preview line; null while the range is invalid or loading. */
@@ -56,20 +58,21 @@ function usePreview(repo: RecordRepository, range: DayRange, today: string): Rec
 }
 
 /** Save this record (157 bottom, 180): dates, the preview, what to include, and Save as PDF. */
-export function SaveRecordForm({ context, repository, initialRange, onCancel, onDone, exporter, share }: SaveRecordFormProps) {
+export function SaveRecordForm(props: SaveRecordFormProps) {
+  const { context, repository, initialRange, onCancel, onDone, exporter, downloader, share, now, platform } = props;
   const [range, setRange] = useState<DayRange>(initialRange);
   const [includeNotConfirmed, setIncludeNotConfirmed] = useState(true);
   const [includePeriods, setIncludePeriods] = useState(true);
-  const exp = useExportRecord(context, repository, exporter);
+  const exp = useExportRecord(context, repository, { exporter, downloader, now });
   const preview = usePreview(repository, range, context.localToday);
   const today = fromDayKey(context.localToday);
-  const isWeb = Platform.OS === 'web';
+  const isWeb = (platform ?? (Platform.OS === 'web' ? 'web' : 'native')) === 'web';
 
   const change = (next: DayRange) => {
     exp.clearFieldErrors();
     setRange(next);
   };
-  const save = () => void exp.run(range, { includeNotConfirmed, includePeriods });
+  const start = (mode: ExportMode) => () => void exp.run(range, { includeNotConfirmed, includePeriods }, mode);
   const file = exp.result?.kind === 'file' ? exp.result : null;
 
   return (
@@ -111,12 +114,16 @@ export function SaveRecordForm({ context, repository, initialRange, onCancel, on
           {exp.error}
         </AppText>
       )}
-      <View style={styles.actions}>
-        <Button label="Save as PDF" isBusy={exp.isBusy} onPress={save} />
-        {onCancel && <Button label="Cancel" variant="secondary" onPress={onCancel} />}
-      </View>
-      {isWeb && <AppText tone="textMuted">{WEB_HINT}</AppText>}
-      {exp.result?.kind === 'printed' && <NoticeBox tone="info">{WEB_AFTER}</NoticeBox>}
+      <SaveRecordActions
+        isWeb={isWeb}
+        isBusy={exp.isBusy}
+        busyMode={exp.busyMode}
+        onDownload={start('download')}
+        onPrint={start('export')}
+        onSave={start('export')}
+        onCancel={onCancel}
+        result={exp.result}
+      />
       <AppText tone="textMuted">{SAVE_NOTE}</AppText>
       {file && (
         <ExportDoneDialog
@@ -140,5 +147,4 @@ const styles = StyleSheet.create({
   dates: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   date: { flexGrow: 1, flexBasis: 260 },
   preview: { padding: spacing.md, borderRadius: radii.md, backgroundColor: palette.light.takenSoft },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
 });

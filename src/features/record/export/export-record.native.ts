@@ -38,6 +38,11 @@ export async function exportRecord(html: string, fileName: string): Promise<Expo
   }
 }
 
+/** Native has no direct download: the share sheet saves the file. The UI never calls this. */
+export async function downloadRecord(): Promise<ExportResult> {
+  throw new Error('Download is web only');
+}
+
 export async function shareRecord(uri: string): Promise<boolean> {
   if (!(await Sharing.isAvailableAsync())) return false;
   await Sharing.shareAsync(uri, {

@@ -4,7 +4,7 @@ import { fromDayKey, isValidDayKey } from '@/lib/dates';
 import { clockText, percentText, weekdayDayMonth } from './record-copy';
 import { dueCount, onTimePercent } from './record-outcome';
 import { mostUnconfirmedText } from './record-patterns';
-import { exportFileName, rangeLabel, type DayRange } from './record-range';
+import { rangeLabel, type DayRange } from './record-range';
 
 /** At most this many not-confirmed doses are listed in the PDF. */
 export const REPORT_ROW_CAP = 200;
@@ -26,6 +26,8 @@ export interface ReportInput {
   notConfirmed: readonly HistoryRow[];
   notConfirmedTotal: number;
   options: ReportOptions;
+  /** The unique PDF file name (record-file-name.ts); its stem titles the document. */
+  fileName: string;
 }
 
 export interface ReportTableRow extends OutcomeCounts {
@@ -84,7 +86,7 @@ export function buildReportModel(input: ReportInput): ReportModel {
   const more = Math.max(0, input.notConfirmedTotal - shown.length);
   const names = summary.byMedicine.map((m) => m.name);
   return {
-    documentTitle: exportFileName(range).replace(/\.pdf$/, ''),
+    documentTitle: input.fileName.replace(/\.pdf$/, ''),
     title: 'Adherence summary',
     generated: generatedText(summary.generatedLocal),
     name: context.displayName.trim() === '' ? null : context.displayName.trim(),

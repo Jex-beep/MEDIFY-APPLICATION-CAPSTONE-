@@ -1,9 +1,9 @@
 import type { OutcomeCounts } from '@/data/record-types';
 import { escapeHtml } from '@/lib/html-escape';
-import { palette } from '@/theme/tokens';
 
 import { OUTCOME_LABELS, OUTCOME_ORDER } from './record-copy';
 import type { ReportModel, ReportTableRow } from './record-report';
+import { LOGO, REPORT_COLOURS, SEGMENT_COLOURS } from './record-report-style';
 
 /**
  * The printable A4 report (161 / 162). Blocking safety rules (D8): every dynamic string is
@@ -11,41 +11,19 @@ import type { ReportModel, ReportTableRow } from './record-report';
  * and no font, image or other resource is fetched, so no data leaves the device.
  */
 
-const C = {
-  text: palette.light.text,
-  muted: palette.light.textMuted,
-  border: palette.light.border,
-  surfaceMuted: palette.light.surfaceMuted,
-  brand: palette.light.brandDark,
-  accent: palette.light.accent,
-  white: palette.light.surface,
-  takenSoft: palette.light.takenSoft,
-  takenStrong: palette.light.takenStrong,
-  lateBorder: palette.light.lateBorder,
-  lateSoft: palette.light.lateSoft,
-  lateStrong: palette.light.lateStrong,
-  skipped: palette.light.skippedStrong,
-  alert: palette.light.alertBorder,
-  alertStrong: palette.light.alertStrong,
-} as const;
+const C = REPORT_COLOURS;
 
-const SEGMENT_COLOURS: Readonly<Record<keyof OutcomeCounts, string>> = {
-  onTime: C.takenStrong,
-  late: C.lateBorder,
-  skipped: C.skipped,
-  notConfirmed: C.alert,
-};
-
-const LOGO =
-  `<svg width="40" height="40" viewBox="0 0 36 36" role="img" aria-label="Medify">` +
-  `<rect width="36" height="36" rx="10" fill="${C.brand}"/><circle cx="18" cy="9" r="3" fill="${C.white}"/>` +
-  `<path d="M13 19a5 5 0 0 1 10 0v4H13z" fill="${C.accent}"/><path d="M13 23h10v4a5 5 0 0 1-10 0z" fill="${C.white}"/></svg>`;
+const LOGO_SVG =
+  `<svg width="40" height="40" viewBox="0 0 ${LOGO.viewBox} ${LOGO.viewBox}" role="img" aria-label="Medify">` +
+  `<rect width="${LOGO.viewBox}" height="${LOGO.viewBox}" rx="10" fill="${C.brand}"/>` +
+  `<circle cx="${LOGO.dot.cx}" cy="${LOGO.dot.cy}" r="${LOGO.dot.r}" fill="${C.white}"/>` +
+  `<path d="${LOGO.capsuleTop}" fill="${C.accent}"/><path d="${LOGO.capsuleBottom}" fill="${C.white}"/></svg>`;
 
 const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`;
 
 const STYLE = `
 @page { size: A4; margin: 16mm; }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; color: ${C.text}; font: 11pt/1.45 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid ${C.border}; padding-bottom: 10px; }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 18pt; font-weight: 700; color: ${C.brand}; }
@@ -111,7 +89,7 @@ export function renderReportHtml(m: ReportModel): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(m.documentTitle)}</title><style>${STYLE}</style></head>
 <body>
-<header><div class="brand">${LOGO}<span>Medify</span></div>
+<header><div class="brand">${LOGO_SVG}<span>Medify</span></div>
 <div class="title"><h1>${e(m.title)}</h1><div class="muted">${e(m.generated)}</div></div></header>
 <div class="facts">${m.name === null ? '' : `<div><span class="muted">Name</span><strong>${e(m.name)}</strong></div>`}
 <div><span class="muted">Period</span><strong>${e(m.periodLabel)}</strong></div>

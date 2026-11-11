@@ -107,10 +107,10 @@ The seed gives Rosa five weeks of history (the 35 days before the seed day): mos
 1. Sign in as Rosa (0917 000 0001) and open Record. This week shows the on-time percentage, the counts and one card per medicine. Today's doses that are not due yet are not counted. "This month" switches the range.
 2. History: search "met", filter by status ("Not confirmed"), dates ("Last month") and sort ("Status"). "Show more" loads the next 25. A withdrawn dose shows "Confirmation withdrawn at …".
 3. Compare, Patterns (by time of day, and the trend for each medicine) and Missed doses (last full week, Monday to Sunday).
-4. Save this record: pick From and To (up to one year), then "Save as PDF".
+4. Save this record: pick From and To (up to one year), then "Download PDF" on the web or "Save as PDF" on a phone.
 5. Sign in as Miguel (0917 000 0002): People → Rosa → "See Rosa's dose record" shows her summary and history, view only.
 
-**Saving a PDF on the web:** "Save as PDF" opens the browser's print window with the report. Choose "Save as PDF" (or "Microsoft Print to PDF") as the destination, then Save; the file goes to your downloads. Medify cannot tell whether you saved it, so it never says "saved". On Android and iOS, Medify makes the PDF and offers "Share or save".
+**Saving a PDF on the web:** "Download PDF" makes the PDF in the browser and saves it straight to your downloads, with no print window. The file is named like `Medify-record-Rosa-Dela-Cruz-14-20-Sep-2026-20260921-081512.pdf` (the name, the dates, then when it was made), so every download gets its own name. The first download loads the PDF maker, so it needs the internet connection once; after that the browser has it. "Print" is still there as the second choice: it opens the browser's print window, where "Save as PDF" (or "Microsoft Print to PDF") saves the same report. Medify cannot tell whether the browser finished saving, so it says "Downloading … Check your Downloads folder" and never "saved". On Android and iOS, Medify makes the PDF and offers "Share or save", with the same kind of file name.
 
 ## 4. Demo data without Supabase
 
