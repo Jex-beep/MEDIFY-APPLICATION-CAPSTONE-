@@ -12,6 +12,7 @@ import { dataSource } from '@/data';
 import { AccountUnavailableScreen } from '@/features/auth/AccountUnavailableScreen';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ConfigErrorScreen } from '@/features/auth/ConfigErrorScreen';
+import { routeAccess } from '@/features/auth/route-guards';
 import { useAuth } from '@/features/auth/use-auth';
 import { palette } from '@/theme';
 
@@ -35,8 +36,8 @@ const navigationTheme: Theme = {
  * after sign-out cannot show data.
  */
 function RootStack({ isFontsReady }: { isFontsReady: boolean }) {
-  const { status, needsWelcome } = useAuth();
-  const isSignedIn = status === 'signedIn';
+  const { status, needsWelcome, profile } = useAuth();
+  const access = routeAccess({ status, needsWelcome, profile });
   const isReady = isFontsReady && status !== 'loading';
 
   useEffect(() => {
@@ -49,16 +50,17 @@ function RootStack({ isFontsReady }: { isFontsReady: boolean }) {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected
-        guard={isSignedIn && !needsWelcome}
-        redirectTo={isSignedIn ? '/welcome' : '/sign-in'}>
+      <Stack.Protected guard={access.tabs} redirectTo={access.tabsRedirect}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="account" />
       </Stack.Protected>
-      <Stack.Protected guard={isSignedIn && needsWelcome} redirectTo={isSignedIn ? '/' : '/sign-in'}>
+      {/* it-7 D6: administrators see only these screens; everyone else is sent to Today. */}
+      <Stack.Protected guard={access.admin} redirectTo={access.adminRedirect}>
+        <Stack.Screen name="admin" />
+      </Stack.Protected>
+      <Stack.Protected guard={access.welcome} redirectTo={access.welcomeRedirect}>
         <Stack.Screen name="welcome" />
       </Stack.Protected>
-      <Stack.Protected guard={status === 'signedOut'} redirectTo={needsWelcome ? '/welcome' : '/'}>
+      <Stack.Protected guard={access.auth} redirectTo={access.authRedirect}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>

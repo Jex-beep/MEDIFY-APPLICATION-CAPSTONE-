@@ -1,4 +1,4 @@
-import { mockControls, repositories, resolveScenario } from './index';
+import { authRepository, mockControls, repositories, resolveScenario } from './index';
 
 describe('data index', () => {
   it('falls back to the morning scenario for unknown values', () => {
@@ -7,6 +7,7 @@ describe('data index', () => {
     expect(resolveScenario('evening')).toBe('evening');
     expect(resolveScenario('companions')).toBe('companions');
     expect(resolveScenario('record')).toBe('record');
+    expect(resolveScenario('admin')).toBe('admin');
   });
 
   it('exposes repositories and lets dev tools switch scenarios', async () => {
@@ -25,7 +26,7 @@ describe('data index', () => {
     expect(overview.myRequest?.invitedPhone).toBe('+639170000011');
     expect(overview.lookingOutFor.map((p) => p.counterpartName)).toEqual(['Elena']);
     const notices = await repositories.notices.list();
-    expect(notices.map((n) => n.kind)).toEqual(['doseNotConfirmed', 'doseConfirmedLate']);
+    expect(notices.map((n) => n.kind)).toEqual(['doseNotConfirmed', 'doseConfirmedLate', 'companionDeleted']);
     mockControls.loadScenario('empty');
     expect((await repositories.companions.overview()).myCompanion).toBeNull();
   });
@@ -42,5 +43,17 @@ describe('data index', () => {
     expect(page.total).toBeGreaterThan(50);
     mockControls.loadScenario('empty');
     expect((await repositories.record.context({ kind: 'self' })).medicines).toEqual([]);
+  });
+
+  it('loads the admin scenario: an administrator is signed in, with the admin fixtures (it-7)', async () => {
+    mockControls.loadScenario('admin');
+    expect(mockControls.currentScenario()).toBe('admin');
+    const profile = await authRepository.getProfile();
+    expect(profile?.isAdmin).toBe(true);
+    expect(profile?.displayName).toBe('Jo Dela Cruz');
+    const page = await repositories.admin.listAccounts({ search: '', state: null, registeredFrom: null, limit: 25, offset: 0 });
+    expect(page.total).toBe(8);
+    mockControls.loadScenario('morning');
+    expect((await authRepository.getProfile())?.isAdmin).toBe(false);
   });
 });

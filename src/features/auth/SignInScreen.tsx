@@ -6,8 +6,10 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { CheckboxRow } from '@/components/ui/CheckboxRow';
 import { Dialog } from '@/components/ui/Dialog';
+import { NoticeBox } from '@/components/ui/NoticeBox';
 import { TextField } from '@/components/ui/TextField';
 import { AUTH_ERROR_MESSAGES, type AuthMessage } from '@/data/auth/auth-errors';
+import { signedOutNoticeCopy } from '@/domain/account-copy';
 import { validateSignIn } from '@/domain/auth-validation';
 import type { FieldErrors } from '@/domain/medicine-validation';
 import { normalizePhMobile } from '@/lib/phone';
@@ -35,6 +37,8 @@ export function SignInScreen() {
   const submit = async () => {
     // Blocks a second tap before the busy state has re-rendered.
     if (isSubmitting.current) return;
+    // The "your account is deactivated / will be deleted" notice ends with this attempt (it-7 D5).
+    auth.clearSignedOutNotice();
     const fieldErrors = validateSignIn({ phone, password });
     setErrors(fieldErrors);
     setAuthError(null);
@@ -50,7 +54,7 @@ export function SignInScreen() {
       const result = await auth.signIn({ phone: e164, password, remember: !isWeb || isRemembered });
       if (result.ok) return;
       if (result.error.code === 'PHONE_NOT_CONFIRMED') {
-        auth.setPendingPhone(e164);
+        auth.setPendingPhone(e164, password);
         await auth.resendCode(e164);
         router.push('/verify');
         return;
@@ -65,8 +69,16 @@ export function SignInScreen() {
   };
 
   const isCredentialError = authError !== null;
+  const notice = auth.signedOutNotice ? signedOutNoticeCopy(auth.signedOutNotice) : null;
   return (
     <AuthLayout title="Log in to your account" subtitle="Welcome back! Please enter your details.">
+      {notice && (
+        <View role="status" accessibilityLiveRegion="polite">
+          <NoticeBox tone="info" title={notice.title}>
+            {notice.body}
+          </NoticeBox>
+        </View>
+      )}
       {authError && <AuthErrorBox message={authError} />}
       <TextField
         label="Mobile number"

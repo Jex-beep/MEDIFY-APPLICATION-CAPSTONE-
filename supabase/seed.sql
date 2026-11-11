@@ -10,17 +10,26 @@
 --   0917 000 0002  Miguel Santos   active
 --   0917 000 0003  Ana Reyes       deactivated          (Reactivate prompt)
 --   0917 000 0004  Ben Cruz        deletion requested   (Cancel deletion prompt)
---   0917 000 0005  Carla Lim       deactivated by an administrator
+--   0917 000 0005  Carla Lim       deactivated by an administrator (also banned in GoTrue)
+--   0917 000 0006  Dante Cruz      deletion requested, due an hour ago: the scheduler's first
+--                                  purge run erases him and Miguel is told (iteration 7)
+--   0917 000 0007  Lito Garcia     deletion requested (4 days)
+--   0917 000 0008  Mara Torres     administrator
+--   0917 000 0009  Jo Dela Cruz    administrator
 --   Companions: Rosa <-> Miguel, Miguel -> Rosa (request), Rosa -> 0917 000 0011 (request),
---   Ana -> Miguel; see the last section.
+--   Ana -> Miguel, Dante -> Miguel; see the last section. Five administrator actions are in
+--   the audit log (fixed ids, so a re-run adds nothing: the log is append-only).
 
 set timezone to 'Asia/Manila';
 
 delete from auth.users
  where id in ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002',
               'a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004',
-              'a0000000-0000-4000-8000-000000000005')
-    or phone in ('639170000001', '639170000002', '639170000003', '639170000004', '639170000005');
+              'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000006',
+              'a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000008',
+              'a0000000-0000-4000-8000-000000000009')
+    or phone in ('639170000001', '639170000002', '639170000003', '639170000004', '639170000005',
+                 '639170000006', '639170000007', '639170000008', '639170000009');
 
 -- Phone users, as GoTrue stores them: phone without "+", confirmed, bcrypt
 -- password, and empty-string token columns (NULL makes sign-in fail with 500).
@@ -29,7 +38,11 @@ with demo (id, phone, name) as (values
   ('a0000000-0000-4000-8000-000000000002'::uuid, '639170000002', 'Miguel Santos'),
   ('a0000000-0000-4000-8000-000000000003'::uuid, '639170000003', 'Ana Reyes'),
   ('a0000000-0000-4000-8000-000000000004'::uuid, '639170000004', 'Ben Cruz'),
-  ('a0000000-0000-4000-8000-000000000005'::uuid, '639170000005', 'Carla Lim')
+  ('a0000000-0000-4000-8000-000000000005'::uuid, '639170000005', 'Carla Lim'),
+  ('a0000000-0000-4000-8000-000000000006'::uuid, '639170000006', 'Dante Cruz'),
+  ('a0000000-0000-4000-8000-000000000007'::uuid, '639170000007', 'Lito Garcia'),
+  ('a0000000-0000-4000-8000-000000000008'::uuid, '639170000008', 'Mara Torres'),
+  ('a0000000-0000-4000-8000-000000000009'::uuid, '639170000009', 'Jo Dela Cruz')
 )
 insert into auth.users (
   instance_id, id, aud, role, phone, phone_confirmed_at, encrypted_password,
@@ -51,7 +64,9 @@ select u.id::text, u.id,
 from auth.users u
 where u.id in ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002',
                'a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004',
-               'a0000000-0000-4000-8000-000000000005');
+               'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000006',
+               'a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000008',
+               'a0000000-0000-4000-8000-000000000009');
 
 update account_status set state = 'deactivated', changed_at = now()
  where account_id = 'a0000000-0000-4000-8000-000000000003';
@@ -60,6 +75,35 @@ update account_status set state = 'deletion_requested', changed_at = now(),
  where account_id = 'a0000000-0000-4000-8000-000000000004';
 update account_status set state = 'admin_deactivated', changed_at = now()
  where account_id = 'a0000000-0000-4000-8000-000000000005';
+-- As an administrator's deactivation does (iteration 7, C50): GoTrue refuses Carla's sign-in.
+update auth.users set banned_until = now() + interval '100 years'
+ where id = 'a0000000-0000-4000-8000-000000000005';
+-- Dante's 30 days are over: the scheduler's first purge run erases him (FR-05).
+update account_status set state = 'deletion_requested', changed_at = now() - interval '30 days',
+       deletion_due_at = now() - interval '1 hour'
+ where account_id = 'a0000000-0000-4000-8000-000000000006';
+update account_status set state = 'deletion_requested', changed_at = now() - interval '26 days',
+       deletion_due_at = now() + interval '4 days'
+ where account_id = 'a0000000-0000-4000-8000-000000000007';
+
+-- Administrators (iteration 7): granted only by SQL like this, never from the app.
+insert into admins (account_id, note)
+values ('a0000000-0000-4000-8000-000000000008', 'seed'), ('a0000000-0000-4000-8000-000000000009', 'seed')
+on conflict do nothing;
+
+-- Five administrator actions (167). Fixed ids, so a re-run adds nothing: the log is append-only.
+insert into admin_audit_log (id, created_at, admin_id, action, account_id) values
+  ('ad000000-0000-4000-8000-000000000001', now() - interval '9 days 3 hours',
+   'a0000000-0000-4000-8000-000000000008', 'deactivate_account', 'a0000000-0000-4000-8000-000000000003'),
+  ('ad000000-0000-4000-8000-000000000002', now() - interval '8 days 5 hours',
+   'a0000000-0000-4000-8000-000000000009', 'reactivate_account', 'a0000000-0000-4000-8000-000000000003'),
+  ('ad000000-0000-4000-8000-000000000003', now() - interval '6 days 1 hour',
+   'a0000000-0000-4000-8000-000000000008', 'deactivate_account', 'a0000000-0000-4000-8000-000000000007'),
+  ('ad000000-0000-4000-8000-000000000004', now() - interval '5 days 2 hours',
+   'a0000000-0000-4000-8000-000000000008', 'reactivate_account', 'a0000000-0000-4000-8000-000000000007'),
+  ('ad000000-0000-4000-8000-000000000005', now() - interval '2 days 4 hours',
+   'a0000000-0000-4000-8000-000000000009', 'deactivate_account', 'a0000000-0000-4000-8000-000000000005')
+on conflict (id) do nothing;
 
 -- Rosa's medicines, written through save_medicine as Rosa would.
 do $$
@@ -237,6 +281,7 @@ declare
   v_ana    uuid := 'a0000000-0000-4000-8000-000000000003';
   v_pair   uuid;
   v_ana_pair uuid;
+  v_dante_pair uuid;
   v_dose   uuid;
   v_grace  timestamptz;
   v_res    jsonb;
@@ -257,8 +302,16 @@ begin
           now() - interval '10 days', now() - interval '10 days')
   returning id into v_ana_pair;
 
+  -- Dante (deletion due an hour ago) has Miguel as his active companion: the purge tells him.
+  insert into pairings (primary_user_id, companion_id, invited_phone, status, invited_at,
+                        responded_at, active_since)
+  values ('a0000000-0000-4000-8000-000000000006', v_miguel, '+639170000002', 'active',
+          now() - interval '60 days', now() - interval '60 days', now() - interval '60 days')
+  returning id into v_dante_pair;
+
   insert into pairing_signals (pairing_id, primary_user_id, companion_id)
-  values (v_pair, v_rosa, v_miguel), (v_ana_pair, v_ana, v_miguel);
+  values (v_pair, v_rosa, v_miguel), (v_ana_pair, v_ana, v_miguel),
+         (v_dante_pair, 'a0000000-0000-4000-8000-000000000006', v_miguel);
 
   -- Ana was deactivated before the pairing existed, so the FR-06 notice is written here.
   insert into notices (recipient_id, kind, pairing_id, payload)

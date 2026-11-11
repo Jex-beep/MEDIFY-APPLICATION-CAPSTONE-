@@ -12,6 +12,8 @@ describe('profileFrom (review round 1: never fail open)', () => {
       phone: '+639170000003',
       state: 'deactivated',
       deletionDueAt: null,
+      email: null,
+      isAdmin: false,
     });
     const due = profileFrom(row, { state: 'deletion_requested', deletion_due_at: '2026-11-29T00:00:00Z' }, undefined);
     expect(due.state).toBe('deletionRequested');
@@ -20,6 +22,16 @@ describe('profileFrom (review round 1: never fail open)', () => {
     expect(profileFrom({ ...row, contact_number: null }, { state: 'active', deletion_due_at: null }, '639170000009').phone).toBe(
       '+639170000009',
     );
+  });
+
+  it('reads the optional email and the admin flag (it-7), failing closed', () => {
+    const active = { state: 'active', deletion_due_at: null };
+    const withEmail = profileFrom({ ...row, email: 'ana@example.com' }, active, undefined, true);
+    expect(withEmail.email).toBe('ana@example.com');
+    expect(withEmail.isAdmin).toBe(true);
+    expect(profileFrom({ ...row, email: '' }, active, undefined).email).toBeNull();
+    expect(profileFrom(row, active, undefined).isAdmin).toBe(false);
+    expect(() => profileFrom(row, { state: 'banned', deletion_due_at: null }, undefined, true)).toThrow();
   });
 
   it('throws on an unknown state instead of reading it as active', () => {

@@ -53,6 +53,14 @@ function fromPayload(kind: unknown, payload: Row, base: Base): Notice | null {
       const primaryName = str(payload, 'primary_name');
       return primaryName ? { ...base, kind: 'primaryResumed', primaryName } : null;
     }
+    case 'primary_deleted': {
+      const primaryName = str(payload, 'primary_name');
+      return primaryName ? { ...base, kind: 'primaryDeleted', primaryName } : null;
+    }
+    case 'companion_deleted': {
+      const companionName = str(payload, 'companion_name');
+      return companionName ? { ...base, kind: 'companionDeleted', companionName } : null;
+    }
     case 'companion_suspended':
     case 'companion_resumed':
     case 'companion_left': {

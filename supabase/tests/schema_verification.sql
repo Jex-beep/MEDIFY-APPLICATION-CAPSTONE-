@@ -428,15 +428,16 @@ begin
   perform pg_temp.expect_no_write(format(
     'update notification_dispatches set received_at = now() where id = %L', v_dispatch), 'Rosa updates a dispatch');
 
-  -- profiles: name only.
-  perform pg_temp.expect_error(format('update profiles set contact_number = %L where id = %L', '639999999999', v_rosa),
-    '42501', 'Rosa changes her contact_number');
-  perform pg_temp.expect_error(format('update profiles set timezone = %L where id = %L', 'Mars/Base', v_rosa),
-    'MDV01', 'Rosa sets an unknown timezone');
+  -- profiles: no direct writes since iteration 7 (C47); the name changes only through
+  -- update_my_profile (account_verification_1.sql A1 covers it in full).
+  perform pg_temp.expect_no_write(format('update profiles set contact_number = %L where id = %L', '639999999999', v_rosa),
+    'Rosa changes her contact_number');
+  perform pg_temp.expect_no_write(format('update profiles set timezone = %L where id = %L', 'Mars/Base', v_rosa),
+    'Rosa sets her timezone directly');
+  perform pg_temp.expect_no_write(format('update profiles set display_name = %L where id = %L', 'Rosa', v_rosa),
+    'Rosa edits her name directly');
   perform pg_temp.expect_no_write(format('delete from profiles where id = %L', v_rosa), 'Rosa deletes her profile');
-  update profiles set display_name = 'Rosa' where id = v_rosa;
-  get diagnostics v_count = row_count;
-  if v_count <> 1 then
+  if update_my_profile('Rosa', null) ->> 'display_name' <> 'Rosa' then
     raise exception 'FAIL D2: Rosa could not edit her own name';
   end if;
 

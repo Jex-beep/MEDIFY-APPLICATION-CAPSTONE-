@@ -1,6 +1,11 @@
 import { getSupabase } from '@/lib/supabase/client';
 import type { DataSource } from '@/lib/supabase/config';
 
+import { reauthClient } from '@/lib/supabase/reauth-client';
+
+import { SupabaseAccountRepository } from '../account/supabase-account-repository';
+import { SupabaseAdminRepository } from '../admin/supabase-admin-repository';
+import { createAdminGateway } from '../admin/supabase-admin-gateway';
 import { SupabaseAuthRepository } from '../auth/supabase-auth-repository';
 import { systemClock, type Backend } from '../backend';
 
@@ -37,8 +42,10 @@ export function createSupabaseBackend(source: DataSource): Backend {
   const notices = new SupabaseNoticeRepository(companionGateway, hub, systemClock);
   const supply = new SupabaseSupplyRepository(createSupplyGateway(client), hub);
   const record = new SupabaseRecordRepository(createRecordGateway(client), hub);
+  const account = new SupabaseAccountRepository(client, () => reauthClient(source));
+  const admin = new SupabaseAdminRepository(createAdminGateway(client));
   return {
-    repositories: { doses, medicines, companions, notices, supply, record, clock: systemClock },
+    repositories: { account, admin, doses, medicines, companions, notices, supply, record, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
     realtime: hub,
     onSignedOut: () => doses.resetSession(),

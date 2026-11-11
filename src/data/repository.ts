@@ -1,3 +1,5 @@
+import type { AccountRepository } from './account/account-repository';
+import type { AdminRepository } from './admin/admin-repository';
 import type {
   CompanionErrorCode,
   CompanionOverview,
@@ -104,6 +106,10 @@ export interface RecordRepository {
 }
 
 export interface Repositories {
+  /** My Account (it-7). */
+  account: AccountRepository;
+  /** Administrator screens (it-7); the server refuses everyone else. */
+  admin: AdminRepository;
   doses: DoseRepository;
   medicines: MedicineRepository;
   companions: CompanionRepository;

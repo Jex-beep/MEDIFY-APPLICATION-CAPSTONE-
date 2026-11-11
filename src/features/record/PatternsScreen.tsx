@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ChoiceDialog } from '@/components/ui/ChoiceDialog';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
@@ -14,7 +15,6 @@ import { TodayError, TodaySkeleton } from '@/features/today/TodayStatus';
 import { useLayout } from '@/hooks/use-layout';
 import { elevation, layout, palette, radii, spacing } from '@/theme';
 
-import { ChoiceDialog } from './ChoiceDialog';
 import { PeriodGrid } from './PeriodGrid';
 import { TrendCard } from './TrendCard';
 import { TREND_OPTIONS, usePatterns, type TrendChoice } from './use-patterns';

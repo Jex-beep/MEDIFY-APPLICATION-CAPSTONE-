@@ -75,6 +75,15 @@ function companionsScenario(day: Date): CompanionStoreData {
       timing: fixed('20:00'),
       confirmedAt: at(addDays(day, -1), 21, 10),
     },
+    {
+      // FR-06 (it-7 D7): a former companion's account was erased; there is no pairing left.
+      id: 'notice-paolo-deleted',
+      kind: 'companionDeleted',
+      createdAt: at(addDays(day, -3), 9),
+      readAt: at(addDays(day, -3), 9, 30),
+      pairingId: null,
+      companionName: 'Paolo',
+    },
   ];
   const daily = (id: string, time: string) => ({ type: 'daily' as const, slots: [{ id, timing: fixed(time) }] });
   return {
@@ -120,7 +129,7 @@ function companionsScenario(day: Date): CompanionStoreData {
 
 /** Companion data for a scenario, with dates resolved against `day` (D15). */
 export function buildCompanionScenario(name: ScenarioName, day: Date): CompanionStoreData {
-  if (name === 'empty') return EMPTY_COMPANIONS;
+  if (name === 'empty' || name === 'admin') return EMPTY_COMPANIONS;
   if (name === 'companions') return companionsScenario(day);
   return { ...EMPTY_COMPANIONS, pairings: [miguel(day)] };
 }

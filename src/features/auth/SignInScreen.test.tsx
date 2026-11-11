@@ -13,7 +13,7 @@ jest.mock('react-native-safe-area-context', () =>
 
 type SignIn = AuthContextValue['signIn'];
 
-async function renderWith(signIn: SignIn) {
+async function renderWith(signIn: SignIn, extra: Partial<AuthContextValue> = {}) {
   const value = {
     status: 'signedOut',
     profile: null,
@@ -24,6 +24,9 @@ async function renderWith(signIn: SignIn) {
     signIn,
     setPendingPhone: jest.fn(),
     resendCode: jest.fn(),
+    signedOutNotice: null,
+    clearSignedOutNotice: jest.fn(),
+    ...extra,
   } as unknown as AuthContextValue;
   await render(
     <AuthContext.Provider value={value}>
@@ -53,6 +56,22 @@ describe('SignInScreen (plan D13)', () => {
     expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ phone: '+639170000001', password: 'wrong-password' }));
     expect(screen.getByText('Those details do not match an account.')).toBeTruthy();
     expect(screen.getByText('Check the number and try the password again.')).toBeTruthy();
+  });
+
+  it.each([
+    [{ kind: 'deactivated' as const }, 'Your account is deactivated.', "Reminders and your companion's alerts are off. Sign in at any time to reactivate it."],
+    [
+      { kind: 'deletionRequested' as const, dueAt: new Date(2026, 11, 15) },
+      'Your account will be deleted on 15 Dec 2026.',
+      'Sign in before then to cancel the deletion.',
+    ],
+  ])('shows the it-7 notice %#, and clears it on the next attempt', async (notice, title, body) => {
+    const clearSignedOutNotice = jest.fn();
+    await renderWith(jest.fn(async () => fail('INVALID_CREDENTIALS')), { signedOutNotice: notice, clearSignedOutNotice });
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(clearSignedOutNotice).toHaveBeenCalledTimes(1);
   });
 
   it('a double tap makes one call', async () => {

@@ -58,3 +58,23 @@ describe('repository writes', () => {
     }])
   })
 })
+
+describe('the account purge RPCs (it-7 D7)', () => {
+  test('findDuePurges passes the run time and the batch size', async () => {
+    calls.length = 0
+    const repo = createRepository({ supabaseUrl: 'http://x', serviceRoleKey: 'k' })
+    const now = new Date('2026-12-15T02:00:00.000Z')
+
+    expect(await repo.findDuePurges(now, 25)).toEqual([])
+    expect(calls).toContainEqual(['rpc', 'find_due_account_purges', { p_now: '2026-12-15T02:00:00.000Z', p_limit: 25 }])
+  })
+
+  test('purgeAccount passes the account and the run time', async () => {
+    calls.length = 0
+    const repo = createRepository({ supabaseUrl: 'http://x', serviceRoleKey: 'k' })
+    const now = new Date('2026-12-15T02:00:00.000Z')
+
+    await repo.purgeAccount('acct-1', now)
+    expect(calls).toContainEqual(['rpc', 'purge_account', { p_account: 'acct-1', p_now: '2026-12-15T02:00:00.000Z' }])
+  })
+})

@@ -40,6 +40,7 @@ export type TextFieldProps = {
   | 'secureTextEntry'
   | 'textContentType'
   | 'onSubmitEditing'
+  | 'editable'
 >;
 
 const ICON_SIZE = 18;
@@ -74,6 +75,7 @@ export function TextField({
           styles.box,
           error || isInvalid ? styles.boxError : null,
           isFocused && styles.boxFocused,
+          inputProps.editable === false && styles.boxReadOnly,
         ]}>
         <TextInput
           {...inputProps}
@@ -133,6 +135,7 @@ const styles = StyleSheet.create({
   },
   boxError: { borderColor: c.alertBorder, borderWidth: 2 },
   boxFocused: { borderColor: c.focusRing, borderWidth: 2 },
+  boxReadOnly: { backgroundColor: c.surfaceMuted },
   input: {
     flex: 1,
     minHeight: touch.min,

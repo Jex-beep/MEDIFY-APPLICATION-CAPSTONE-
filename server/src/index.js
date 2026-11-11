@@ -1,3 +1,4 @@
+import { createAccountPurger } from './accountPurger.js'
 import { createApp } from './app.js'
 import { createAlertDispatcher } from './alertDispatcher.js'
 import { createLowStockDispatcher } from './lowStockDispatcher.js'
@@ -36,6 +37,7 @@ async function main() {
     promptDispatcher: createPromptDispatcher({ repo, transport }),
     alertDispatcher: createAlertDispatcher({ repo, transport, timing }),
     lowStockDispatcher: createLowStockDispatcher({ repo, transport, timing }),
+    accountPurger: createAccountPurger({ repo }),
   })
 
   scheduler.start(env.cronExpression)

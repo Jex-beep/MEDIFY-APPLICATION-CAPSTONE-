@@ -69,10 +69,28 @@ describe('noticeFromRow (it-4 D13)', () => {
     ['a bad stage', row('dose_not_confirmed', { ...DOSE_PAYLOAD, stage: 3, unverified: false })],
     ['an unknown reason', row('primary_suspended', { primary_name: 'Ana', reason: 'bored' })],
     ['a missing name', row('companion_left', {})],
+    ['a deleted primary with no name', row('primary_deleted', { primary_name: '' }, { pairing_id: null })],
+    ['a deleted companion with no name', row('companion_deleted', {}, { pairing_id: null })],
     ['a missing confirmed_at', row('dose_confirmed_late', DOSE_PAYLOAD)],
     ['a missing payload', row('primary_resumed', 'x' as unknown as Record<string, unknown>)],
   ])('keeps %s as unreadable (never dropped)', (_label, value) => {
     expect(noticeFromRow(value, 'f', NOW)).toEqual({ id: 'n1', kind: 'unreadable', createdAt: new Date(iso(20, 15)), readAt: null, pairingId: null });
+  });
+
+  it('maps the two deleted-account notices, which have no pairing (it-7 D7, C49)', () => {
+    expect(noticeFromRow(row('primary_deleted', { primary_name: 'Dante Cruz' }, { pairing_id: null }), 'f', NOW)).toEqual({
+      id: 'n1',
+      kind: 'primaryDeleted',
+      primaryName: 'Dante Cruz',
+      createdAt: new Date(iso(20, 15)),
+      readAt: null,
+      pairingId: null,
+    });
+    expect(noticeFromRow(row('companion_deleted', { companion_name: 'Miguel' }, { pairing_id: null }), 'f', NOW)).toMatchObject({
+      kind: 'companionDeleted',
+      companionName: 'Miguel',
+      pairingId: null,
+    });
   });
 
   it('keeps even a broken row, with a fallback id and time', () => {

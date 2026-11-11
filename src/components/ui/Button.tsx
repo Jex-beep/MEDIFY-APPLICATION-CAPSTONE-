@@ -6,7 +6,8 @@ import { palette, radii, spacing, touch, type ColorName } from '@/theme';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger-outline' | 'ghost';
+/** 'danger': an irreversible request, such as asking to delete the account (166 / 183). */
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-outline' | 'ghost';
 
 type ButtonProps = {
   label: string;
@@ -26,6 +27,7 @@ type ButtonProps = {
 const LABEL_TONE: Readonly<Record<ButtonVariant, ColorName>> = {
   primary: 'onPrimary',
   secondary: 'text',
+  danger: 'onPrimary',
   'danger-outline': 'alertStrong',
   ghost: 'primary',
 };
@@ -93,6 +95,7 @@ const styles = StyleSheet.create({
 const variantStyles = StyleSheet.create({
   primary: { backgroundColor: c.primary, borderColor: c.primary },
   secondary: { backgroundColor: c.surface, borderColor: c.border },
+  danger: { backgroundColor: c.alertStrong, borderColor: c.alertStrong },
   'danger-outline': { backgroundColor: c.surface, borderColor: c.alertBorder },
   ghost: { backgroundColor: 'transparent' },
 });
@@ -100,6 +103,7 @@ const variantStyles = StyleSheet.create({
 const pressedStyles = StyleSheet.create({
   primary: { backgroundColor: c.primaryPressed },
   secondary: { backgroundColor: c.surfaceMuted },
+  danger: { opacity: 0.85 },
   'danger-outline': { backgroundColor: c.alertSoft },
   ghost: { backgroundColor: c.surfaceMuted },
 });

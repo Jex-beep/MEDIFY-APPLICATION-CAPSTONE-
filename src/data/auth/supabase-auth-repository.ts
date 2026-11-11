@@ -101,6 +101,17 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
+  async replaceCodeSession(phone: string, password: string): Promise<boolean> {
+    try {
+      const { data, error } = await this.client.auth.signInWithPassword({ phone, password });
+      if (error || !data.session) return false;
+      const ended = await this.client.auth.signOut({ scope: 'others' });
+      return !ended.error;
+    } catch {
+      return false;
+    }
+  }
+
   async resendCode(phone: string): Promise<AuthResult<null>> {
     try {
       const { error } = await this.client.auth.resend({ type: 'sms', phone });
@@ -118,13 +129,15 @@ export class SupabaseAuthRepository implements AuthRepository {
     const { data: auth } = await this.client.auth.getSession();
     const userId = auth.session?.user.id;
     if (!userId) return null;
-    const [profile, status] = await Promise.all([
-      this.client.from('profiles').select('id, display_name, contact_number').eq('id', userId).maybeSingle(),
+    const [profile, status, admin] = await Promise.all([
+      this.client.from('profiles').select('id, display_name, contact_number, email').eq('id', userId).maybeSingle(),
       this.client.from('account_status').select('state, deletion_due_at').eq('account_id', userId).maybeSingle(),
+      // RLS lets each account read only its own admins row (it-7 D1).
+      this.client.from('admins').select('account_id').eq('account_id', userId).maybeSingle(),
     ]);
-    if (profile.error || status.error) throw new Error('Could not load the account.');
+    if (profile.error || status.error || admin.error) throw new Error('Could not load the account.');
     if (!profile.data || !status.data) throw new Error('The account could not be found.');
-    return profileFrom(profile.data, status.data, auth.session?.user.phone);
+    return profileFrom(profile.data, status.data, auth.session?.user.phone, admin.data !== null);
   }
 
   reactivate(): Promise<AuthResult<AccountProfile>> {
@@ -152,9 +165,10 @@ export class SupabaseAuthRepository implements AuthRepository {
  * would hide the "reminders and alerts are off" banner (review round 1).
  */
 export function profileFrom(
-  profile: { id: string; display_name: string; contact_number: string | null },
+  profile: { id: string; display_name: string; contact_number: string | null; email?: string | null },
   status: { state: string; deletion_due_at: string | null },
   sessionPhone: string | undefined,
+  isAdmin = false,
 ): AccountProfile {
   const state = STATES[status.state];
   if (!state) throw new Error('Unknown account state.');
@@ -166,5 +180,7 @@ export function profileFrom(
     phone: normalizePhMobile(phoneSource),
     state,
     deletionDueAt: due && !Number.isNaN(due.getTime()) ? due : null,
+    email: typeof profile.email === 'string' && profile.email !== '' ? profile.email : null,
+    isAdmin: isAdmin === true,
   };
 }

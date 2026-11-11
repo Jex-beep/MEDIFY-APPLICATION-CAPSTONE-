@@ -15,6 +15,8 @@ export function createFakeRepo({
   issue = null,
   lowStock = [],
   claim = null,
+  duePurges = [],
+  purge = null,
 } = {}) {
   const claimedPrompts = new Set()
   const issuedStages = new Set()
@@ -24,6 +26,8 @@ export function createFakeRepo({
   const topUps = []
   const claimCalls = []
   const claimedLowStock = new Set()
+  const findPurgeCalls = []
+  const purgeCalls = []
 
   /**
    * Plays claim_low_stock_warning. `claim(medicationId)` may script a result (or throw);
@@ -66,7 +70,7 @@ export function createFakeRepo({
   }
 
   return {
-    calls: { issueCalls, promptDelivery, missed, topUps, claimCalls },
+    calls: { issueCalls, promptDelivery, missed, topUps, claimCalls, findPurgeCalls, purgeCalls },
 
     async readTimingRow() {
       return timingRow
@@ -107,6 +111,18 @@ export function createFakeRepo({
     async topUpDoseEvents() {
       topUps.push(true)
       return 0
+    },
+
+    /** Plays find_due_account_purges: the scripted ids. */
+    async findDuePurges(now, limit) {
+      findPurgeCalls.push({ now, limit })
+      return duePurges
+    },
+
+    /** Plays purge_account. `purge(id)` may script a result (or throw); default: purged. */
+    async purgeAccount(id, now) {
+      purgeCalls.push({ id, now })
+      return purge ? purge(id) : { purged: true, notified: 0 }
     },
 
     async markMissed(ids) {

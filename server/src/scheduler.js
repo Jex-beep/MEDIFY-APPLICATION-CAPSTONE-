@@ -5,6 +5,9 @@ import { graceDeadline } from './graceEvaluator.js'
 /** Doses are topped up to the horizon at most this often (C7). */
 export const TOP_UP_INTERVAL_MS = 60 * 60 * 1000
 
+/** Due account deletions are purged at most this often (it-7 D7, FR-05). */
+export const PURGE_INTERVAL_MS = 60 * 60 * 1000
+
 /**
  * The single entry point for all time-dependent work (NFR-11, NFR-14).
  *
@@ -23,6 +26,7 @@ export function createScheduler({
   promptDispatcher,
   alertDispatcher,
   lowStockDispatcher,
+  accountPurger,
   logger = console,
   clock = () => new Date(),
 }) {
@@ -30,6 +34,7 @@ export function createScheduler({
   let task = null
   let lastResult = null
   let lastTopUpAt = null
+  let lastPurgeAt = null
 
   /**
    * Keeps every active account's doses materialised to the horizon, so a user
@@ -45,6 +50,23 @@ export function createScheduler({
     } catch (error) {
       logger.error(`[scheduler] dose top-up failed: ${error.message}`)
       return null
+    }
+  }
+
+  /**
+   * Erases accounts whose deletion period has passed (FR-05). At most hourly, and the first
+   * pass after start-up runs it. A failure is logged and retried next time, never thrown.
+   */
+  async function purgeIfDue(now) {
+    if (!accountPurger) return null
+    if (lastPurgeAt && now.getTime() - lastPurgeAt.getTime() < PURGE_INTERVAL_MS) return null
+    try {
+      const result = await accountPurger.run(now)
+      lastPurgeAt = now
+      return result
+    } catch (error) {
+      logger.error(`[scheduler] account purge failed: ${error.message}`)
+      return { purged: 0, skipped: 0, failed: 1 }
     }
   }
 
@@ -88,6 +110,9 @@ export function createScheduler({
       // and can never abort the pass: a failure here is logged and counted.
       const lowStock = await dispatchLowStock(startedAt)
 
+      // Deletions are not time-critical to the minute: after low stock, before the top-up.
+      const purges = await purgeIfDue(startedAt)
+
       // After the time-critical work, so a slow top-up never delays an alert.
       const toppedUp = await topUpIfDue(startedAt)
 
@@ -99,6 +124,7 @@ export function createScheduler({
         prompts,
         alerts,
         lowStock,
+        purges,
         missed,
         toppedUp,
       }

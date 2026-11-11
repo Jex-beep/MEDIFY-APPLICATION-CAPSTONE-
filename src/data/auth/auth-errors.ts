@@ -38,6 +38,8 @@ const BY_CODE: Readonly<Record<string, AuthErrorCode>> = {
   over_sms_send_rate_limit: 'RATE_LIMITED',
   over_request_rate_limit: 'RATE_LIMITED',
   sms_send_failed: 'SMS_FAILED',
+  // it-7 D6: an administrator's deactivation also bans the account in GoTrue (146 message).
+  user_banned: 'ADMIN_DEACTIVATED',
 };
 
 interface AuthErrorLike {

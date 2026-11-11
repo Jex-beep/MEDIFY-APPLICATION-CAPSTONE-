@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ChoiceDialog } from '@/components/ui/ChoiceDialog';
 import { Button } from '@/components/ui/Button';
 import { DateStepper } from '@/components/ui/DateStepper';
 import { TextField } from '@/components/ui/TextField';
@@ -10,7 +11,6 @@ import { shortRangeLabel, validateRange, type DayRange } from '@/domain/record-r
 import { fromDayKey } from '@/lib/dates';
 import { spacing } from '@/theme';
 
-import { ChoiceDialog } from './ChoiceDialog';
 import type { DatePreset, useHistory } from './use-history';
 
 type Which = 'medicine' | 'status' | 'dates' | 'sort';

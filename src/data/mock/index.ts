@@ -1,6 +1,13 @@
 import { startOfDay } from '@/domain/dose-rules';
 
-import { MockAuthRepository } from '../auth/mock-auth-repository';
+import { MockAccountRepository } from '../account/mock-account-repository';
+import { MockAdminRepository } from '../admin/mock-admin-repository';
+import {
+  MOCK_ADMIN_PROFILE,
+  MOCK_PROFILE,
+  MockAuthRepository,
+  MockAuthStore,
+} from '../auth/mock-auth-repository';
 import { createLocalHub } from '../supabase/realtime-hub';
 import type { Backend } from '../backend';
 
@@ -25,7 +32,12 @@ export interface MockControls {
   loadScenario(name: ScenarioName): void;
 }
 
-/** The in-memory backend (iterations 1–6), playing the server. */
+/** The signed-in mock account for a scenario: `admin` signs in an administrator (it-7 D6). */
+function profileFor(name: ScenarioName) {
+  return name === 'admin' ? MOCK_ADMIN_PROFILE : MOCK_PROFILE;
+}
+
+/** The in-memory backend (iterations 1–7), playing the server. */
 export function createMockBackend(initialScenario: ScenarioName): Backend & MockControls {
   const clock = createScenarioClock(new Date());
   const day = startOfDay(new Date());
@@ -47,11 +59,14 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
   const companions = new MockCompanionRepository(companionStore, hub, clock);
   const notices = new MockNoticeRepository(companionStore, hub, clock);
   const record = new MockRecordRepository(store, companionStore, clock);
+  const authStore = new MockAuthStore(profileFor(initialScenario));
+  const account = new MockAccountRepository(authStore, clock);
+  const admin = new MockAdminRepository(clock, day);
   // A pairing change re-derives Today's companion lines (D12), so Today reloads too.
   companionStore.subscribe(() => store.replace(store.get()));
   return {
-    repositories: { doses, medicines, companions, notices, supply, record, clock },
-    auth: new MockAuthRepository(),
+    repositories: { account, admin, doses, medicines, companions, notices, supply, record, clock },
+    auth: new MockAuthRepository(authStore),
     realtime: hub,
     onSignedOut: () => {},
     autoRefresh: { start: () => {}, stop: () => {} },
@@ -61,6 +76,9 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
       companionStore.replace(buildCompanionScenario(name, startOfDay(new Date())));
       doses.loadScenario(name);
       supplyStore.replace(buildSupplyScenario(name, store.get().medicines, startOfDay(new Date())));
+      // Only a change of account is announced, so AuthProvider re-reads the profile then.
+      const profile = profileFor(name);
+      if (authStore.get().id !== profile.id) authStore.replace(profile);
       hub.emit();
     },
   };

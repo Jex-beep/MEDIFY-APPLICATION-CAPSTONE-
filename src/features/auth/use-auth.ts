@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 
 import type { AccountProfile, AuthErrorCode, AuthSession } from '@/data/auth/auth-repository';
 import type { Result } from '@/data/types';
+import type { SignedOutNotice } from '@/domain/account-copy';
 
 /** 'unavailable': signed in, but the account could not be loaded (never treated as active). */
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn' | 'unavailable';
@@ -25,8 +26,10 @@ export interface AuthContextValue extends AuthState {
   resendCode(phone?: string): Promise<Result<null, AuthErrorCode>>;
   /** "Wrong number? Change it": back to Create account with the name and number kept. */
   changeNumber(): void;
-  /** Number not confirmed at sign-in: remember it for the code screen. */
-  setPendingPhone(phone: string): void;
+  /** Number not confirmed at sign-in: remember it (and, in memory only, the password) for the code screen. */
+  setPendingPhone(phone: string, password?: string): void;
+  /** Set when the code-only session could not be replaced by a password session (it-7 review). */
+  sessionWarning: string | null;
   finishWelcome(): void;
   signOut(): Promise<void>;
   reactivate(): Promise<Result<AccountProfile, AuthErrorCode>>;
@@ -34,6 +37,13 @@ export interface AuthContextValue extends AuthState {
   dismissStatusPrompt(): void;
   /** From the 'unavailable' state: load the account again. */
   retryProfile(): Promise<void>;
+  /** Why the person was signed out from My Account (it-7 D5). In memory only, never in a URL. */
+  signedOutNotice: SignedOutNotice | null;
+  /** Signs out after deactivating or asking for deletion, and keeps the notice for Log in. */
+  endSession(notice: SignedOutNotice): Promise<void>;
+  clearSignedOutNotice(): void;
+  /** Saved details from My Account, so the header name updates at once. */
+  updateProfile(change: Partial<Pick<AccountProfile, 'displayName' | 'email'>>): void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

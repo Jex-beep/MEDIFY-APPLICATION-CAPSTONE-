@@ -77,6 +77,9 @@ export type Notice =
   | (NoticeBase & DoseFacts & { kind: 'doseConfirmedLate'; confirmedAt: Date })
   | (NoticeBase & { kind: 'primarySuspended'; primaryName: string; reason: SuspensionReason })
   | (NoticeBase & { kind: 'primaryResumed'; primaryName: string })
+  /** FR-06 (it-7 D7): the account was erased. Written with no pairing (C49). */
+  | (NoticeBase & { kind: 'primaryDeleted'; primaryName: string })
+  | (NoticeBase & { kind: 'companionDeleted'; companionName: string })
   | (NoticeBase & {
       kind: 'companionSuspended' | 'companionResumed' | 'companionLeft';
       companionName: string;

@@ -36,8 +36,10 @@ function TabsShell() {
     return { badgeCount: 0 };
   };
 
-  // TabList must be an immediate child of Tabs and define every tab.
-  const triggers = NAV_ITEMS.map((item) => (
+  // TabList must be an immediate child of Tabs and define every tab. My Account (it-7 D5) is a
+  // tab route with a hidden trigger, so the header and tab bar stay and no tab is highlighted.
+  const accountTrigger = <TabTrigger key="account" name="account" href="/account" style={styles.hidden} />;
+  const tabTriggers = NAV_ITEMS.map((item) => (
     <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
       <TabButton
         label={item.label}
@@ -47,6 +49,7 @@ function TabsShell() {
       />
     </TabTrigger>
   ));
+  const triggers = [...tabTriggers, accountTrigger];
 
   if (isWide) {
     return (
@@ -86,6 +89,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: palette.light.border,
   },
+  hidden: { display: 'none' },
   bottomList: {
     justifyContent: 'space-around',
     backgroundColor: palette.light.headerBg,

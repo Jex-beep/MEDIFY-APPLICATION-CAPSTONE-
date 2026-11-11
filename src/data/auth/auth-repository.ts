@@ -10,6 +10,10 @@ export interface AccountProfile {
   phone: string | null;
   state: AccountState;
   deletionDueAt: Date | null;
+  /** FR-03 optional email (it-7 D2); never used for sign-in, prompts or alerts. */
+  email: string | null;
+  /** From the admins table (it-7 D1). Fails closed: false unless the row is there. */
+  isAdmin: boolean;
 }
 
 export type AuthErrorCode =
@@ -34,6 +38,12 @@ export interface AuthRepository {
   signIn(input: { phone: string; password: string; remember: boolean }): Promise<Result<AuthSession, AuthErrorCode>>;
   signUp(input: { name: string; phone: string; password: string; timezone: string }): Promise<Result<{ phone: string }, AuthErrorCode>>;
   verifyPhone(phone: string, code: string): Promise<Result<AuthSession, AuthErrorCode>>;
+  /**
+   * Right after the SMS code (it-7 review): signs in again with the password, then ends every
+   * other session, so the code-only session (which GoTrue lets change the password without the
+   * current one) does not live on. True when both steps worked.
+   */
+  replaceCodeSession(phone: string, password: string): Promise<boolean>;
   resendCode(phone: string): Promise<Result<null, AuthErrorCode>>;
   signOut(): Promise<void>;
   getProfile(): Promise<AccountProfile | null>;

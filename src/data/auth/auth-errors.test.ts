@@ -1,5 +1,5 @@
 import { AUTH_ERROR_MESSAGES, authErrorCode } from './auth-errors';
-import { MOCK_PROFILE, MockAuthRepository } from './mock-auth-repository';
+import { MOCK_ADMIN_PROFILE, MOCK_PROFILE, MockAuthRepository, MockAuthStore } from './mock-auth-repository';
 
 describe('GoTrue error mapping (plan D12)', () => {
   it.each([
@@ -12,6 +12,8 @@ describe('GoTrue error mapping (plan D12)', () => {
     ['over_sms_send_rate_limit', 'RATE_LIMITED'],
     ['over_request_rate_limit', 'RATE_LIMITED'],
     ['sms_send_failed', 'SMS_FAILED'],
+    // it-7 D6: an administrator's ban shows the existing 146 message.
+    ['user_banned', 'ADMIN_DEACTIVATED'],
   ])('%s -> %s', (code, expected) => {
     expect(authErrorCode({ code, status: 400, message: 'x' })).toBe(expected);
   });
@@ -52,6 +54,22 @@ describe('MockAuthRepository (plan D1)', () => {
     expect((await repo.cancelDeletion()).ok).toBe(true);
     await repo.signOut();
     expect(await repo.getSession()).not.toBeNull();
-    expect(typeof repo.onSessionChange()).toBe('function');
+    expect(typeof repo.onSessionChange(() => {})).toBe('function');
+  });
+});
+
+describe('MockAuthStore (it-7)', () => {
+  it('tells the session listener when the account changes, until unsubscribed', async () => {
+    const store = new MockAuthStore();
+    const repo = new MockAuthRepository(store);
+    const seen: (string | undefined)[] = [];
+    const stop = repo.onSessionChange((s) => seen.push(s?.userId));
+    store.replace(MOCK_ADMIN_PROFILE);
+    expect(await repo.getProfile()).toEqual(MOCK_ADMIN_PROFILE);
+    expect(seen).toEqual([MOCK_ADMIN_PROFILE.id]);
+    stop();
+    store.update({ displayName: 'Jo' });
+    expect(seen).toHaveLength(1);
+    expect((await repo.getProfile()).displayName).toBe('Jo');
   });
 });

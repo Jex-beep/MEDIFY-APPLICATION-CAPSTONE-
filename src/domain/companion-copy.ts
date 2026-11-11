@@ -76,6 +76,16 @@ export function noticeText(notice: Notice): NoticeText {
         title: `${notice.companionName} stopped being your companion, so no one is told when you don't confirm a dose. You can ask someone else on Companions.`,
         body: null,
       };
+    case 'primaryDeleted':
+      return {
+        title: `${notice.primaryName}'s account has been deleted, so you will no longer get alerts for their doses.`,
+        body: null,
+      };
+    case 'companionDeleted':
+      return {
+        title: `${notice.companionName}'s account has been deleted, so they are no longer your companion. You can ask someone else on Companions.`,
+        body: null,
+      };
     case 'unreadable':
       return { title: UNREADABLE_NOTICE, body: null };
   }

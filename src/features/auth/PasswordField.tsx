@@ -7,6 +7,8 @@ import { TextField } from '@/components/ui/TextField';
 import { palette, touch } from '@/theme';
 
 type PasswordFieldProps = {
+  /** Default "Password"; My Account asks for "Current password" and "New password" (it-7). */
+  label?: string;
   value: string;
   onChangeText: (text: string) => void;
   hint?: string;
@@ -20,12 +22,12 @@ type PasswordFieldProps = {
 const ICON_SIZE = 20;
 
 /** Password with a show / hide button (D13). */
-export function PasswordField({ isNew = false, ...field }: PasswordFieldProps) {
+export function PasswordField({ isNew = false, label = 'Password', ...field }: PasswordFieldProps) {
   const [isShown, setIsShown] = useState(false);
   return (
     <TextField
       {...field}
-      label="Password"
+      label={label}
       secureTextEntry={!isShown}
       autoCapitalize="none"
       autoCorrect={false}

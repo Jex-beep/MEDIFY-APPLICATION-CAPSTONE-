@@ -197,3 +197,16 @@ describe('status labels and dose chips', () => {
     expect(companionDoseChip(dose('notYetOpen', null)).label).toBe('Not open yet');
   });
 });
+
+describe('deleted-account notices (it-7 D7, FR-06)', () => {
+  const base = { id: 'n', createdAt: new Date(2026, 10, 11), readAt: null, pairingId: null };
+  it('says the account was deleted, for both sides', () => {
+    expect(noticeText({ ...base, kind: 'primaryDeleted', primaryName: 'Dante Cruz' } as Notice)).toEqual({
+      title: "Dante Cruz's account has been deleted, so you will no longer get alerts for their doses.",
+      body: null,
+    });
+    expect(noticeText({ ...base, kind: 'companionDeleted', companionName: 'Miguel' } as Notice).title).toBe(
+      "Miguel's account has been deleted, so they are no longer your companion. You can ask someone else on Companions.",
+    );
+  });
+});

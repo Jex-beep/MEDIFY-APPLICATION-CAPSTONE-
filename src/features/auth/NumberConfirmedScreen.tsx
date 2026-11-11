@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { NoticeBox } from '@/components/ui/NoticeBox';
 import { maskPhone } from '@/lib/phone';
 import { palette, radii } from '@/theme';
 
@@ -37,6 +38,11 @@ export function NumberConfirmedScreen() {
       <AppText style={styles.centre}>
         Your account is ready{name ? `, ${name}` : ''}.{numberText}
       </AppText>
+      {auth.sessionWarning && (
+        <View role="status" accessibilityLiveRegion="polite">
+          <NoticeBox tone="late">{auth.sessionWarning}</NoticeBox>
+        </View>
+      )}
       <Button label="Go to Today" onPress={auth.finishWelcome} />
     </AuthLayout>
   );

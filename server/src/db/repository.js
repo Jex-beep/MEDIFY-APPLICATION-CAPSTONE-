@@ -146,6 +146,33 @@ export function createRepository(env) {
       return data ?? 0
     },
 
+    /**
+     * Accounts whose 30-day deletion period has passed (it-7 D7), oldest first. The function
+     * clamps a future time to now(), so an account is never purged early.
+     */
+    async findDuePurges(now, limit = 25) {
+      const { data, error } = await client.rpc('find_due_account_purges', {
+        p_now: now.toISOString(),
+        p_limit: limit,
+      })
+      if (error) throw error
+      return Array.isArray(data) ? data : []
+    },
+
+    /**
+     * Erases one account (FR-05) in its own transaction: re-checks it is due, tells everyone it
+     * was paired with (FR-06), then deletes the auth user so everything goes by cascade.
+     * Returns { purged: true, notified } or { purged: false, reason: 'gone' | 'not_due' }.
+     */
+    async purgeAccount(accountId, now) {
+      const { data, error } = await client.rpc('purge_account', {
+        p_account: accountId,
+        p_now: now.toISOString(),
+      })
+      if (error) throw error
+      return data
+    },
+
     async markMissed(doseIds) {
       if (doseIds.length === 0) return 0
       const { error } = await client

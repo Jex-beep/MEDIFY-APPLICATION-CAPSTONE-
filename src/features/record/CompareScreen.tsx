@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ChoiceDialog } from '@/components/ui/ChoiceDialog';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
@@ -15,7 +16,6 @@ import { BackLink } from '@/features/companions/BackLink';
 import { TodayError, TodaySkeleton } from '@/features/today/TodayStatus';
 import { elevation, layout, palette, radii, spacing } from '@/theme';
 
-import { ChoiceDialog } from './ChoiceDialog';
 import { useCompare } from './use-compare';
 import { useRecordContext } from './use-record-context';
 

@@ -105,7 +105,7 @@ describe('MockNoticeRepository', () => {
   it('lists newest first and marks read', async () => {
     const { notices, listener } = setup();
     const list = await notices.list();
-    expect(list.map((n) => n.readAt === null)).toEqual([true, false]);
+    expect(list.map((n) => n.readAt === null)).toEqual([true, false, false]);
     await notices.markRead([]);
     expect(listener).not.toHaveBeenCalled();
     await notices.markRead([list[0].id]);

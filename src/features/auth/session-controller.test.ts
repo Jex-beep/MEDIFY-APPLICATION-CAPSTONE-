@@ -1,6 +1,7 @@
 import type { AccountProfile, AuthSession } from '@/data/auth/auth-repository';
 import { RealtimeHub, type ChannelLike, type RealtimeClientLike } from '@/data/supabase/realtime-hub';
 
+import { routeAccess } from './route-guards';
 import { createSessionController, SIGNED_OUT, type SessionDeps } from './session-controller';
 import type { AuthState } from './use-auth';
 
@@ -10,6 +11,8 @@ const profile = (id: string, phone = '+639170000001'): AccountProfile => ({
   phone,
   state: 'active',
   deletionDueAt: null,
+  email: null,
+  isAdmin: false,
 });
 
 /** Counts realtime joins: one channel() per join. */
@@ -193,5 +196,44 @@ describe('session controller (it-5 D11)', () => {
     await pending;
     await t.fire();
     expect(t.states.length).toBe(count);
+  });
+});
+
+describe('session controller and the route guards (it-7 D6)', () => {
+  it('an administrator is signed in together with the profile, so neither route group flashes', async () => {
+    const t = setup({ getProfile: jest.fn(async () => ({ ...profile('A'), isAdmin: true })) });
+    t.setSession({ userId: 'A' });
+    await t.controller.mount();
+    // Every state the guards ever saw: never "signed in" without the profile that says admin.
+    for (const s of t.states) {
+      const access = routeAccess(s);
+      expect(access.tabs && s.profile?.isAdmin).toBeFalsy();
+      if (s.status === 'signedIn') expect(s.profile?.isAdmin).toBe(true);
+    }
+    expect(routeAccess(t.state())).toMatchObject({ admin: true, tabs: false });
+  });
+});
+
+describe('the sign-up password session (it-7 review)', () => {
+  it('a second SIGNED_IN for the same user keeps needsWelcome, so the welcome screen stays', async () => {
+    const t = setup();
+    await t.controller.mount();
+    // AuthProvider sets needsWelcome before the code; the password sign-in then fires again.
+    t.states.length = 0;
+    let welcome: AuthState = { ...t.state(), needsWelcome: true };
+    const ctl = createSessionController({
+      auth: t.auth,
+      hub: t.spyHub,
+      onSignedOut: t.onSignedOut,
+      retryDelayMs: 0,
+      setState: (update) => {
+        welcome = update(welcome);
+      },
+    });
+    await ctl.mount(); // the code's SIGNED_IN
+    await ctl.retry(); // the password sign-in's SIGNED_IN, same user
+    expect(welcome.needsWelcome).toBe(true);
+    expect(welcome.status).toBe('signedIn');
+    expect(t.onSignedOut).not.toHaveBeenCalled();
   });
 });

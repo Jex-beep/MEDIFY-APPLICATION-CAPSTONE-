@@ -27,7 +27,7 @@ export function buildSupplyScenario(
   medicines: readonly Medicine[],
   day: Date = new Date(),
 ): SupplyStoreData {
-  if (name === 'empty') return EMPTY_SUPPLY;
+  if (name === 'empty' || name === 'admin') return EMPTY_SUPPLY;
   const countedAt = new Date(day.getTime() - COUNTED_DAYS_BEFORE * 86_400_000);
   return medicines.reduce<SupplyStoreData>((acc, med) => {
     const fixture = BY_NAME[med.name];

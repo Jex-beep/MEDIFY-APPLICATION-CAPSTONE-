@@ -14,9 +14,11 @@ import type {
 import { buildHistoryEvents } from './mock-history';
 import type { StoreData } from './mock-store';
 
-export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines' | 'companions' | 'record';
+export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines' | 'companions' | 'record' | 'admin';
 
-export const SCENARIO_NAMES: readonly ScenarioName[] = ['morning', 'evening', 'empty', 'medicines', 'companions', 'record'];
+export const SCENARIO_NAMES: readonly ScenarioName[] = [
+  'morning', 'evening', 'empty', 'medicines', 'companions', 'record', 'admin',
+];
 
 export function isScenarioName(value: unknown): value is ScenarioName {
   return typeof value === 'string' && (SCENARIO_NAMES as readonly string[]).includes(value);
@@ -210,6 +212,8 @@ const SPECS: Readonly<Record<ScenarioName, ScenarioSpec>> = {
   companions: { ...EVENING, baseTime: '20:20' },
   // The medicines day at 10:00 plus four weeks of history for Record (it-6 D5).
   record: MEDICINES,
+  // An administrator is signed in (it-7 D6): no health data of their own.
+  admin: EMPTY,
 };
 
 function buildMedicine(spec: MedicineSpec, day: Date): Medicine {
