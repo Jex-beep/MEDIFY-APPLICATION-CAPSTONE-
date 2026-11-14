@@ -1,4 +1,4 @@
-import type { DoseOutcome, OutcomeCounts } from '@/data/record-types';
+import type { DoseHistoryRow, DoseOutcome, HistoryRow, OutcomeCounts } from '@/data/record-types';
 import type { DoseCardState } from '@/data/types';
 
 /**
@@ -20,6 +20,14 @@ export function outcomeFromCardState(state: DoseCardState): DoseOutcome | null {
     default:
       return null;
   }
+}
+
+/**
+ * Whether a History row is a scheduled dose. As-needed intakes are History rows too (it-9 D6),
+ * but they have no due time: nothing that counts doses may include one.
+ */
+export function isDoseRow(row: HistoryRow): row is DoseHistoryRow {
+  return row.outcome !== 'asNeeded';
 }
 
 export const ZERO_COUNTS: OutcomeCounts = { onTime: 0, late: 0, skipped: 0, notConfirmed: 0 };

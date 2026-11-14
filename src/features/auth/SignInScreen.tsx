@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/Button';
 import { CheckboxRow } from '@/components/ui/CheckboxRow';
 import { Dialog } from '@/components/ui/Dialog';
 import { NoticeBox } from '@/components/ui/NoticeBox';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { TextField } from '@/components/ui/TextField';
 import { AUTH_ERROR_MESSAGES, type AuthMessage } from '@/data/auth/auth-errors';
 import { signedOutNoticeCopy } from '@/domain/account-copy';
 import { validateSignIn } from '@/domain/auth-validation';
 import type { FieldErrors } from '@/domain/medicine-validation';
 import { normalizePhMobile } from '@/lib/phone';
-import { spacing } from '@/theme';
+import { spacing, touch } from '@/theme';
 
 import { AuthErrorBox } from './AuthErrorBox';
 import { AuthLayout } from './AuthLayout';
@@ -115,6 +116,15 @@ export function SignInScreen() {
           onPress={() => router.push('/create-account')}
         />
       </View>
+      {isWeb && (
+        <Link href="/home" asChild>
+          <PressableScale accessibilityRole="link" style={styles.about}>
+            <AppText tone="primary" variant="label">
+              About Medify
+            </AppText>
+          </PressableScale>
+        </Link>
+      )}
       <Dialog
         isVisible={isForgotOpen}
         onClose={() => setIsForgotOpen(false)}
@@ -133,4 +143,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 160 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
   centre: { textAlign: 'center' },
+  about: { alignSelf: 'center', minHeight: touch.min, justifyContent: 'center', paddingHorizontal: spacing.md },
 });

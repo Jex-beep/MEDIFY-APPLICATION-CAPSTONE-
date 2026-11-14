@@ -41,6 +41,7 @@ describe('RealtimeHub (plan D10)', () => {
     expect(channels[0].filters).toEqual([
       ...owned('dose_events', 'owner_id=eq.user-1'),
       ...owned('medications', 'owner_id=eq.user-1'),
+      ...owned('as_needed_intakes', 'owner_id=eq.user-1'),
       ...owned('pairings', 'primary_user_id=eq.user-1'),
       ...owned('pairings', 'companion_id=eq.user-1'),
       ...owned('notices', 'recipient_id=eq.user-1'),

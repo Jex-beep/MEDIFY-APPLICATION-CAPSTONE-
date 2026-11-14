@@ -2,12 +2,14 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
 import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
 import { SupplyLowBanner } from '@/features/supply/SupplyLowBanner';
 import type { DoseView } from '@/data/types';
+import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
 import {
   buildTodayView,
   countByBucket,
@@ -18,6 +20,8 @@ import { useLayout } from '@/hooks/use-layout';
 import { layout, spacing } from '@/theme';
 import { useMotion } from '@/theme/motion';
 
+import { AsNeededSection } from './as-needed/AsNeededSection';
+import { useAsNeeded } from './as-needed/use-as-needed';
 import { ConfirmDoseDialog } from './ConfirmDoseDialog';
 import type { DoseActions } from './dose-actions';
 import { DoseList } from './DoseList';
@@ -36,6 +40,7 @@ const UNEXPECTED_ERROR = 'Something went wrong and nothing was recorded. Please 
 
 export function TodayScreen() {
   const today = useToday();
+  const asNeeded = useAsNeeded();
   const { isWide } = useLayout();
   const motion = useMotion();
   const [filter, setFilter] = useState<TodayFilter>('toTake');
@@ -125,6 +130,8 @@ export function TodayScreen() {
   const view = buildTodayView(day.doses, filter);
   const isOverview = view.density === 'compact';
   const isBusy = dialog !== null && today.pendingId === dialog.dose.id;
+  const hasAsNeeded = (asNeeded.day?.medicines.length ?? 0) > 0;
+  const isAsNeededPending = asNeeded.status === 'loading' && !asNeeded.day;
 
   return (
     <Screen>
@@ -146,7 +153,7 @@ export function TodayScreen() {
         {notice && <Banner key={notice} message={notice} onDismiss={() => setNotice(null)} />}
         {actionError && <ActionError message={actionError} />}
         {day.doses.length === 0 ? (
-          <EmptyToday />
+          <NoDosesToday hasAsNeeded={hasAsNeeded} isAsNeededPending={isAsNeededPending} />
         ) : (
           <Animated.View key={filter} entering={motion.fadeIn}>
             {view.periods.length === 0 && <FilterEmpty filter={filter} />}
@@ -158,6 +165,7 @@ export function TodayScreen() {
             )}
           </Animated.View>
         )}
+        <AsNeededSection asNeeded={asNeeded} filter={filter} isWide={isWide} />
       </View>
 
       {dialog && dialog.kind !== 'skip' && (
@@ -183,6 +191,15 @@ export function TodayScreen() {
       )}
     </Screen>
   );
+}
+
+/**
+ * No scheduled doses today. With as-needed medicines a short line replaces the "Add a medicine"
+ * card (it-9 D7); while they are still loading, nothing is shown, so the card does not flash.
+ */
+function NoDosesToday({ hasAsNeeded, isAsNeededPending }: { hasAsNeeded: boolean; isAsNeededPending: boolean }) {
+  if (hasAsNeeded) return <AppText tone="textMuted">{AS_NEEDED_COPY.noScheduled}</AppText>;
+  return isAsNeededPending ? null : <EmptyToday />;
 }
 
 const styles = StyleSheet.create({

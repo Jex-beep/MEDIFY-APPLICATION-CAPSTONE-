@@ -130,7 +130,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     const userId = auth.session?.user.id;
     if (!userId) return null;
     const [profile, status, admin] = await Promise.all([
-      this.client.from('profiles').select('id, display_name, contact_number, email').eq('id', userId).maybeSingle(),
+      this.client.from('profiles').select('id, display_name, contact_number, email, timezone').eq('id', userId).maybeSingle(),
       this.client.from('account_status').select('state, deletion_due_at').eq('account_id', userId).maybeSingle(),
       // RLS lets each account read only its own admins row (it-7 D1).
       this.client.from('admins').select('account_id').eq('account_id', userId).maybeSingle(),
@@ -165,7 +165,13 @@ export class SupabaseAuthRepository implements AuthRepository {
  * would hide the "reminders and alerts are off" banner (review round 1).
  */
 export function profileFrom(
-  profile: { id: string; display_name: string; contact_number: string | null; email?: string | null },
+  profile: {
+    id: string;
+    display_name: string;
+    contact_number: string | null;
+    email?: string | null;
+    timezone?: string | null;
+  },
   status: { state: string; deletion_due_at: string | null },
   sessionPhone: string | undefined,
   isAdmin = false,
@@ -182,5 +188,6 @@ export function profileFrom(
     deletionDueAt: due && !Number.isNaN(due.getTime()) ? due : null,
     email: typeof profile.email === 'string' && profile.email !== '' ? profile.email : null,
     isAdmin: isAdmin === true,
+    timezone: typeof profile.timezone === 'string' && profile.timezone.trim() !== '' ? profile.timezone : null,
   };
 }

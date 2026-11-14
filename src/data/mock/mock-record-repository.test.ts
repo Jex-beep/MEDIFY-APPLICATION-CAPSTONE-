@@ -32,7 +32,37 @@ describe('MockRecordRepository (record scenario)', () => {
     expect(missed.rows.every((r) => r.outcome === 'notConfirmed')).toBe(true);
   });
 
-  it('gives the context: today, the first day and the scheduled medicines', async () => {
+  it('History lists as-needed intakes as asNeeded; summary and trend never count them (it-9 D6)', async () => {
+    const { repo, store } = setup();
+    const query = { from: '2026-09-15', to: KEY, sort: 'dateDesc', offset: 0, limit: 100 } as const;
+    const intakes = await repo.history(SELF, { ...query, outcome: 'asNeeded' });
+    expect(intakes.total).toBe(2);
+    expect(intakes.rows.map((r) => `${r.medicationName} ${r.day} ${r.localTime} ${r.confirmedTime} ${r.period}`)).toEqual([
+      'Paracetamol 2026-09-16 07:40 07:40 morning',
+      'Paracetamol 2026-09-15 21:10 21:10 evening',
+    ]);
+    expect(intakes.rows.every((r) => r.window === null && r.skippedTime === null && r.withdrawnTime === null)).toBe(true);
+    const all = await repo.history(SELF, query);
+    expect(all.rows.filter((r) => r.outcome === 'asNeeded')).toHaveLength(2);
+    const byStatus = await repo.history(SELF, { ...query, sort: 'status' });
+    expect(byStatus.rows.slice(-2).every((r) => r.outcome === 'asNeeded')).toBe(true);
+
+    const before = await repo.summary(SELF, '2026-09-15', KEY);
+    expect(before.byMedicine.map((m) => m.name)).not.toContain('Paracetamol');
+    store.update((d) => ({ ...d, intakes: [] }));
+    expect(await repo.summary(SELF, '2026-09-15', KEY)).toEqual(before);
+    expect((await repo.trend('2026-09-01', KEY, 'week')).map((t) => t.name)).not.toContain('Paracetamol');
+  });
+
+  it('a withdrawn intake is not listed, and its medicine leaves the context when none stands', async () => {
+    const { repo, store } = setup();
+    store.update((d) => ({ ...d, intakes: d.intakes.map((i) => ({ ...i, withdrawnAt: i.takenAt })) }));
+    const page = await repo.history(SELF, { from: '2026-09-15', to: KEY, outcome: 'asNeeded', sort: 'dateDesc', offset: 0, limit: 100 });
+    expect(page.total).toBe(0);
+    expect((await repo.context(SELF)).medicines.map((m) => m.name)).not.toContain('Paracetamol');
+  });
+
+  it('gives the context: today, the first day and the medicines with a record', async () => {
     const { repo } = setup();
     const c = await repo.context(SELF);
     expect(c.localToday).toBe(KEY);
@@ -41,6 +71,7 @@ describe('MockRecordRepository (record scenario)', () => {
       'Amlodipine',
       'Amoxicillin',
       'Metformin',
+      'Paracetamol',
       'Prednisone (stopped)',
       'Vitamin D',
     ]);
@@ -71,6 +102,8 @@ describe('MockRecordRepository (record scenario)', () => {
     expect(today.rows.some((r) => open.includes(r.id))).toBe(false);
     expect(today.rows.map((r) => `${r.medicationName} ${r.localTime} ${r.outcome}`)).toEqual([
       'Amoxicillin 06:00 notConfirmed',
+      // An as-needed intake is a History row too (it-9 D6).
+      'Paracetamol 07:40 asNeeded',
       'Metformin 08:00 onTime',
       'Amlodipine 09:00 notConfirmed',
     ]);

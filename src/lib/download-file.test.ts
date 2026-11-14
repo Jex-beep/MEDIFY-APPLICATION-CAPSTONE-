@@ -38,7 +38,7 @@ describe('triggerDownload', () => {
 
   it('downloads a PDF blob under the file name through a hidden link, then removes it', () => {
     const { env, link, body, url } = fakeEnv();
-    triggerDownload(BYTES, 'Medify-record-Rosa-1.pdf', env);
+    triggerDownload(BYTES, 'Medify-record-Rosa-1.pdf', undefined, env);
     expect(url.createObjectURL).toHaveBeenCalledTimes(1);
     const blob = url.createObjectURL.mock.calls[0][0];
     expect(blob.type).toBe('application/pdf');
@@ -51,7 +51,7 @@ describe('triggerDownload', () => {
 
   it('frees the blob only after REVOKE_MS', () => {
     const { env, url } = fakeEnv();
-    triggerDownload(BYTES, 'a.pdf', env);
+    triggerDownload(BYTES, 'a.pdf', undefined, env);
     jest.advanceTimersByTime(REVOKE_MS - 1);
     expect(url.revokeObjectURL).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
@@ -60,16 +60,25 @@ describe('triggerDownload', () => {
 
   it('when the click fails, frees the blob at once and passes the error on', () => {
     const { env, link, url } = fakeEnv({ clickThrows: true });
-    expect(() => triggerDownload(BYTES, 'a.pdf', env)).toThrow('blocked');
+    expect(() => triggerDownload(BYTES, 'a.pdf', undefined, env)).toThrow('blocked');
     expect(url.revokeObjectURL).toHaveBeenCalledTimes(1);
     expect(link.remove).toHaveBeenCalledTimes(1);
     jest.runAllTimers();
     expect(url.revokeObjectURL).toHaveBeenCalledTimes(1);
   });
 
+  it('downloads calendar text with its own type', () => {
+    const { env, link, url } = fakeEnv();
+    triggerDownload('BEGIN:VCALENDAR\r\n', 'Medify-schedule-1.ics', 'text/calendar;charset=utf-8', env);
+    const blob = url.createObjectURL.mock.calls[0][0];
+    expect(blob.type).toBe('text/calendar;charset=utf-8');
+    expect(blob.size).toBe(17);
+    expect(link.download).toBe('Medify-schedule-1.ics');
+  });
+
   it('fails without a page body', () => {
     const { env, url } = fakeEnv({ noBody: true });
-    expect(() => triggerDownload(BYTES, 'a.pdf', env)).toThrow('No page to download from');
+    expect(() => triggerDownload(BYTES, 'a.pdf', undefined, env)).toThrow('No page to download from');
     expect(url.createObjectURL).not.toHaveBeenCalled();
   });
 });

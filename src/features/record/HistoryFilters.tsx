@@ -5,8 +5,8 @@ import { ChoiceDialog } from '@/components/ui/ChoiceDialog';
 import { Button } from '@/components/ui/Button';
 import { DateStepper } from '@/components/ui/DateStepper';
 import { TextField } from '@/components/ui/TextField';
-import type { DoseOutcome, HistorySort, RecordMedicine } from '@/data/record-types';
-import { OUTCOME_LABELS } from '@/domain/record-copy';
+import type { HistoryOutcome, HistorySort, RecordMedicine } from '@/data/record-types';
+import { HISTORY_OUTCOME_LABELS } from '@/domain/record-copy';
 import { shortRangeLabel, validateRange, type DayRange } from '@/domain/record-range';
 import { fromDayKey } from '@/lib/dates';
 import { spacing } from '@/theme';
@@ -18,7 +18,11 @@ type Which = 'medicine' | 'status' | 'dates' | 'sort';
 const ALL = 'all';
 const STATUS_OPTIONS = [
   { value: ALL, label: 'All statuses' },
-  ...(['onTime', 'late', 'skipped', 'notConfirmed'] as const).map((o) => ({ value: o, label: OUTCOME_LABELS[o] })),
+  // "As needed" lists the as-needed intakes, which are only ever shown here (it-9 D6).
+  ...(['onTime', 'late', 'skipped', 'notConfirmed', 'asNeeded'] as const).map((o) => ({
+    value: o,
+    label: HISTORY_OUTCOME_LABELS[o],
+  })),
 ];
 const DATE_OPTIONS: readonly { value: DatePreset; label: string }[] = [
   { value: 'thisWeek', label: 'This week' },
@@ -56,7 +60,7 @@ export function HistoryFilters({ history, medicines, today }: HistoryFiltersProp
   const { filters, setFilters } = history;
   const meds = medicineOptions(medicines);
   const medLabel = meds.find((m) => m.value === (filters.medicationId ?? ALL))?.label ?? 'All medicines';
-  const statusLabel = filters.outcome ? OUTCOME_LABELS[filters.outcome] : 'All statuses';
+  const statusLabel = filters.outcome ? HISTORY_OUTCOME_LABELS[filters.outcome] : 'All statuses';
   const dateLabel = shortRangeLabel(history.range, true);
   const sortLabel = SORT_OPTIONS.find((s) => s.value === filters.sort)?.label ?? '';
   const close = () => setOpen(null);
@@ -100,7 +104,7 @@ export function HistoryFilters({ history, medicines, today }: HistoryFiltersProp
       )}
       {open === 'status' && (
         <ChoiceDialog<string> title="Status" options={STATUS_OPTIONS} value={filters.outcome ?? ALL} onClose={close}
-          onApply={(v) => setFilters({ outcome: v === ALL ? null : (v as DoseOutcome) })} />
+          onApply={(v) => setFilters({ outcome: v === ALL ? null : (v as HistoryOutcome) })} />
       )}
       {open === 'sort' && (
         <ChoiceDialog title="Sort" options={SORT_OPTIONS} value={filters.sort} onClose={close}

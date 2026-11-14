@@ -42,8 +42,11 @@ export interface AuthContextValue extends AuthState {
   /** Signs out after deactivating or asking for deletion, and keeps the notice for Log in. */
   endSession(notice: SignedOutNotice): Promise<void>;
   clearSignedOutNotice(): void;
-  /** Saved details from My Account, so the header name updates at once. */
-  updateProfile(change: Partial<Pick<AccountProfile, 'displayName' | 'email'>>): void;
+  /**
+   * Saved details from My Account, so the header name updates at once. A changed `phone`
+   * (E.164, it-9 D9) also restarts realtime, so requests sent to the new number arrive live.
+   */
+  updateProfile(change: Partial<Pick<AccountProfile, 'displayName' | 'email' | 'phone'>>): void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

@@ -5,7 +5,8 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { dataSource } from '@/data';
@@ -14,9 +15,13 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ConfigErrorScreen } from '@/features/auth/ConfigErrorScreen';
 import { routeAccess } from '@/features/auth/route-guards';
 import { useAuth } from '@/features/auth/use-auth';
+import { loadOnboardingSeen, useOnboardingSeen } from '@/lib/onboarding-flag';
+import { onboardingStorage } from '@/lib/onboarding-storage';
 import { palette } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+const IS_WEB = Platform.OS === 'web';
 
 const navigationTheme: Theme = {
   ...DefaultTheme,
@@ -37,8 +42,21 @@ const navigationTheme: Theme = {
  */
 function RootStack({ isFontsReady }: { isFontsReady: boolean }) {
   const { status, needsWelcome, profile } = useAuth();
-  const access = routeAccess({ status, needsWelcome, profile });
-  const isReady = isFontsReady && status !== 'loading';
+  const onboarding = useOnboardingSeen();
+  // it-8 D9: after a sign-out, Log in (with its notices), never the landing page or the slides.
+  // Adjusted during render, as React recommends for state derived from a change.
+  const [hasBeenSignedIn, setHasBeenSignedIn] = useState(false);
+  if (status === 'signedIn' && !hasBeenSignedIn) setHasBeenSignedIn(true);
+  const access = routeAccess(
+    { status, needsWelcome, profile },
+    { platform: IS_WEB ? 'web' : 'native', hasSeenOnboarding: onboarding === 'seen', hasBeenSignedIn },
+  );
+  // Native also waits for the onboarding flag, so the first screen does not jump.
+  const isReady = isFontsReady && status !== 'loading' && (IS_WEB || onboarding !== 'loading');
+
+  useEffect(() => {
+    loadOnboardingSeen(onboardingStorage);
+  }, []);
 
   useEffect(() => {
     // If the fonts fail, the app still starts with system fonts.

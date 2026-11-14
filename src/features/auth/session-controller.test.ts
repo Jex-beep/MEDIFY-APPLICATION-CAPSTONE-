@@ -13,7 +13,10 @@ const profile = (id: string, phone = '+639170000001'): AccountProfile => ({
   deletionDueAt: null,
   email: null,
   isAdmin: false,
+  timezone: 'Asia/Manila',
 });
+
+const ENTRY = { platform: 'native', hasSeenOnboarding: true, hasBeenSignedIn: true } as const;
 
 /** Counts realtime joins: one channel() per join. */
 function countingHub() {
@@ -206,11 +209,11 @@ describe('session controller and the route guards (it-7 D6)', () => {
     await t.controller.mount();
     // Every state the guards ever saw: never "signed in" without the profile that says admin.
     for (const s of t.states) {
-      const access = routeAccess(s);
+      const access = routeAccess(s, ENTRY);
       expect(access.tabs && s.profile?.isAdmin).toBeFalsy();
       if (s.status === 'signedIn') expect(s.profile?.isAdmin).toBe(true);
     }
-    expect(routeAccess(t.state())).toMatchObject({ admin: true, tabs: false });
+    expect(routeAccess(t.state(), ENTRY)).toMatchObject({ admin: true, tabs: false });
   });
 });
 
@@ -235,5 +238,45 @@ describe('the sign-up password session (it-7 review)', () => {
     expect(welcome.needsWelcome).toBe(true);
     expect(welcome.status).toBe('signedIn');
     expect(t.onSignedOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('a changed mobile number (it-9 D9)', () => {
+  it('setPhone restarts realtime once with the new number, so requests to it arrive live', async () => {
+    const t = setup();
+    await t.controller.mount();
+    expect(t.joins()).toBe(1);
+    t.controller.setPhone('+639170000022');
+    expect(t.joins()).toBe(2);
+    expect(t.spyHub.start).toHaveBeenLastCalledWith('Y', '+639170000022');
+    // The same number again, in any spelling, does nothing.
+    t.controller.setPhone('0917 000 0022');
+    expect(t.joins()).toBe(2);
+    expect(t.onSignedOut).not.toHaveBeenCalled();
+    expect(t.state().status).toBe('signedIn');
+  });
+
+  it('the remembered number is reused on the next auth event, before the profile loads', async () => {
+    const t = setup();
+    await t.controller.mount();
+    t.controller.setPhone('+639170000022');
+    t.spyHub.start.mockClear();
+    await t.fire();
+    expect(t.spyHub.start.mock.calls[0]).toEqual(['Y', '+639170000022']);
+  });
+
+  it('does nothing when signed out, after dispose, or for a number that is not valid', async () => {
+    const t = setup();
+    t.setSession(null);
+    await t.controller.mount();
+    t.controller.setPhone('+639170000022');
+    expect(t.joins()).toBe(0);
+    const u = setup();
+    await u.controller.mount();
+    u.controller.setPhone('12345');
+    expect(u.joins()).toBe(1);
+    u.controller.dispose();
+    u.controller.setPhone('+639170000022');
+    expect(u.joins()).toBe(1);
   });
 });

@@ -34,6 +34,8 @@ EXPO_PUBLIC_DATA_SOURCE=supabase
 
 Restart `npx expo start` after editing `.env.local`; Expo reads it at startup.
 
+Optional: `EXPO_PUBLIC_APK_URL=https://…/medify.apk` shows "Download the Android app (APK)" on the landing page. Only an `https:` address is used; anything else (or leaving it out) shows "The Android app is being tested. Ask the Medify team for a test copy." and no link.
+
 ### Devices
 
 - **Web and the iOS simulator:** `http://127.0.0.1:54321` works as is.
@@ -58,6 +60,8 @@ Every demo account uses the password **`medify-demo`**.
 | 0917 000 0008 | Mara Torres | administrator | Accounts and Audit Log only |
 | 0917 000 0009 | Jo Dela Cruz | administrator | Accounts and Audit Log only |
 
+Rosa's Paracetamol (as needed) was recorded yesterday at 9:10 pm and today at 7:40 am. A seed run before 7:40 am leaves today's out, because an intake is never recorded in the future; re-run the seed later in the day to get it.
+
 Today's earlier doses of Rosa's medicines exist, so past-grace ones show as "Not confirmed in time" once the scheduler marks them missed (section 5). Re-run `npm run db:seed` for a fresh day.
 
 ### Creating an account: test numbers and code
@@ -71,6 +75,8 @@ The local stack sends no real SMS. These numbers accept the code **`123456`** (`
 - 0917 000 0015 (used by the supply integration test)
 - 0917 000 0016 and 0917 000 0017 (used by the record integration test)
 - 0917 000 0018 and 0917 000 0019 (used by the account integration test)
+- 0917 000 0020 (used by the as-needed integration test)
+- 0917 000 0021, 0917 000 0022 and 0917 000 0023 (used by the phone-change integration test: the account, its new number, and its companion). The "Change your number" walkthrough below also uses 0023 as the new number; the integration test deletes that account when it starts (with the service key).
 
 Any other number fails with "We could not send the SMS." To reuse a test number, delete its user in Studio (http://127.0.0.1:54323, Authentication), or run `npx supabase@latest db reset`.
 
@@ -105,6 +111,19 @@ With the scheduler running (section 5), alerts for new missed doses arrive in Al
 
 The in-app banner and badge always show while a medicine is low. The scheduler (section 5) also sends a device notification, once per low spell, only between 8 am and 8 pm in the account's timezone; outside those hours it waits. Recording a new count clears it, so the next low spell is warned about again.
 
+### As-needed doses walkthrough (iteration 9)
+
+1. Sign in as Rosa (0917 000 0001). Under the scheduled doses on Today ("To take" and "Taken"), "As needed" shows Paracetamol with "Last recorded today at 7:40 am." (or yesterday at 9:10 pm, see the seed note above). The counters do not change: they count scheduled doses only.
+2. "Record a dose" opens "Record a dose of Paracetamol?". Within an hour of the last record, a notice says when it was and how long ago, and the button reads "Record another dose". Recording takes one from Supply (20 to 19), and the card shows "Undo" with "Available until …" (two hours).
+3. Record again from a second browser tab that has not refreshed: the server's question appears instead of a silent second record. The first tab updates by itself.
+4. DevTools offline, then "Record dose": "We could not reach Medify, so we cannot tell whether this was recorded…". Back online, the same dialog's button records it once only (check History).
+5. Undo: the card goes back to the earlier "Last recorded" line and Supply goes back up by one. An Undo is kept in the database but never listed.
+6. Record → History lists the intake with the status "As needed" ("Taken at 2:05 pm, 13 Nov"); the status filter "As needed" lists only intakes. This Week's totals, the bars, the PDF, patterns and compare never include them. Miguel sees the intake in Rosa's History and has no way to record.
+7. Editing a scheduled medicine to "only when I need it" after one of today's doses: today's remaining doses stay on Today, guarded and alerting as before; "Record a dose" appears from tomorrow, when the change starts. Change it back afterwards.
+8. Stop Paracetamol on Medicines: it leaves the section. Start it again: it returns.
+
+Medify never says whether another dose is a good idea: it records what you tell it, shows the last time, and asks once more within the hour.
+
 ### Record walkthrough
 
 The seed gives Rosa five weeks of history (the 35 days before the seed day): most doses taken on time, and a few confirmed late, skipped, withdrawn (Undo) or missed. It is the same for any seed run on the same day; a seed on another day gives different numbers.
@@ -121,10 +140,20 @@ The seed gives Rosa five weeks of history (the 35 days before the seed day): mos
 
 **My Account.** Sign in as Rosa (0917 000 0001) and choose "Rosa" in the header (on a phone, "My Account"). The tab bar stays, with no tab selected.
 
-1. Change the name or add an email, then Save: "Your details are saved." and the header name changes. The mobile number is read only (changing it needs SMS verification, which is not built).
+1. Change the name or add an email, then Save: "Your details are saved." and the header name changes. The mobile number field is read only; "Change number" under it changes it (see below).
 2. "Change password" asks for the current and the new password. A wrong current password gives "That is not your current password. Try again." Other signed-in devices stay signed in.
 3. Create 0917 000 0010 (code 123456) for the next steps, so the demo accounts stay as they are. Deactivate: the dialog, then you are signed out with "Your account is deactivated." Sign in again and choose "Reactivate account".
 4. Request deletion: the page asks for the password. You are signed out with "Your account will be deleted on {date}." Sign in again and choose "Cancel deletion".
+
+**Change your number (iteration 9).** Create 0917 000 0010 (code 123456) so the demo accounts keep their numbers. Your account → "Change number":
+
+1. A wrong password is refused ("That is not your password. Try again.") and no code step opens. Rosa's number (0917 000 0001) as the new number gives "That number already has a Medify account."; your own number gives "That is already your number." "Send code" twice within a few seconds gives the rate-limit message.
+2. The right password and 0917 000 0023: "Check your new phone" with the masked number. A wrong code is refused and nothing changes. Closing the dialog here changes nothing either.
+3. Code 123456: the dialog closes, the notice says "Your mobile number is now 0917 000 0023. Use it the next time you sign in." and the field shows it.
+4. Sign out: the old number no longer signs in, the new one does. Companion arrangements are unchanged; a request sent to the old number no longer reaches the account, one sent to the new number does.
+5. Change it back to 0917 000 0010 the same way, or delete the account in Studio, or reset the database.
+
+The auth service changes the number only after the code is checked. The password check is done by the app with a fresh sign-in (the auth service cannot check it for a number change), so a stolen signed-in session could still start a change: listed for go-live hardening.
 
 **Asking for the password again.** Deleting the account and changing the password both ask for the password again. The app signs in once more with it on a separate, temporary connection (the password goes only to `/auth/v1/token`, never to `/rest/v1/rpc/*`). The database accepts a deletion request only from a session that a password sign-in created in the last 5 minutes, so an old or code-only session cannot ask for deletion. A deletion request signs the account out on every device.
 
@@ -141,9 +170,25 @@ The seed gives Rosa five weeks of history (the 35 days before the seed day): mos
 
 Administrators are granted only by SQL run as `postgres` (the seed, or `insert into admins (account_id) values ('<id>')` in Studio). There is no way to become one from the app.
 
+### Calendar export walkthrough (iteration 8)
+
+1. Sign in as Rosa (0917 000 0001) and open Medicines. The card "Add these times to your calendar" sits above the list on a wide screen and below it on a phone. It shows only while at least one medicine is taken with set times.
+2. "Save my schedule" makes a calendar file on the device from a fresh medicine list. On the web it downloads as `Medify-schedule-Rosa-Dela-Cruz-YYYYMMDD-HHMMSS.ics` and the notice says it is downloading (never "saved"). On a phone the share sheet opens; save it to Files or open it in a calendar app.
+3. Open the file in a text editor: lines end in CRLF, long lines are folded, there is one `VTIMEZONE` for the account's timezone (`Asia/Manila`), and stopped and as-needed medicines are left out. Fixed times are 15-minute events; a morning/afternoon/evening window spans the window. Doses already over today start tomorrow.
+4. Google Calendar (web): create a calendar such as "Medify test", then Settings → Import and pick that calendar. Importing the same file again updates the events instead of adding copies (stable UIDs). After changing a medicine, remove the old Medify events first: a calendar never deletes an event that is missing from a newer file. Google Calendar for Android does not import `.ics` files from the share sheet; import on the web.
+5. The times are pinned to the account's timezone (`profiles.timezone`, the zone the server schedules in), so a calendar in another zone shows the same moment converted. No calendar permission is asked for anywhere: it is only a file.
+
+### Landing page and onboarding (iteration 8)
+
+- **Web:** a signed-out first visit to `/` opens the landing page at `/home`. After a sign-out the app goes to Log in instead (until the page is reloaded). Log in has an "About Medify" link back to `/home`. Signed-in people are sent from `/home` to Today.
+- **Android and iOS:** the first launch shows three onboarding slides before Log in; Skip or Get started remembers it on the device. To see them again, clear the app's data (Expo Go: clear Expo Go's storage, or reinstall it).
+- **Splash:** a mint background with the logo tile. Expo Go shows the app icon instead of the configured splash (SDK 52 and later); check the real splash in a development or release build (`npx expo run:android`).
+- Regenerate the splash image with `node scripts/generate-splash-icon.mjs`.
+- **App icon (iteration 9):** `node scripts/generate-app-icons.mjs` writes `icon.png`, the Android adaptive layers (`android-icon-foreground.png`, `-background.png`, `-monochrome.png`) and `favicon.png` into `assets/images/` from the same drawing code (`scripts/lib/`). The adaptive background colour is `#163F35` in `app.json`. Expo Go shows its own icon; the launcher icon needs a development or release build. The iOS icon (`assets/expo.icon`) is still the template.
+
 ## 4. Demo data without Supabase
 
-Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens: "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions|record|admin` switches the demo day. `admin` signs in an administrator (Jo Dela Cruz) with 8 demo accounts and 5 audit rows; any other scenario brings Rosa back. `record` is the `medicines` day with four weeks of history for Record. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Every scenario except `empty` has the same supply counts: Metformin 4, Amlodipine 42 and Paracetamol 20 (others not counted). Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
+Set `EXPO_PUBLIC_DATA_SOURCE=mock` in `.env.local` (or remove the Supabase values) and restart Expo. Mock mode has no sign-in screens (so no landing page or onboarding either): "Rosa" is always signed in, and `/?scenario=morning|evening|empty|medicines|companions|record|admin` switches the demo day. `admin` signs in an administrator (Jo Dela Cruz) with 8 demo accounts and 5 audit rows; any other scenario brings Rosa back. `record` is the `medicines` day with four weeks of history for Record. `companions` adds an incoming request from Elena, a request to 0917 *** 0011, Elena's medicines under People you look out for, and an unread alert. Every scenario except `empty` has the same supply counts: Metformin 4, Amlodipine 42 and Paracetamol 20 (others not counted). Mock mode works only in development builds; a release build with no Supabase configuration shows "Medify cannot connect right now. Please update the app or try again later."
 
 ## 5. The scheduler (missed doses and companion alerts)
 
@@ -167,6 +212,6 @@ npm run server:test                 # scheduler tests
 MEDIFY_INT=1 npm run test:int       # integration tests against the running local stack
 ```
 
-The integration tests sign up 0917 000 0010, 0013, 0014, 0015, 0016, 0017, 0018 and 0019. The account suite also signs in as the seeded administrator 0917 000 0009 and needs `SUPABASE_SERVICE_ROLE_KEY` (it skips without it). To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
+The integration tests sign up 0917 000 0010, 0013 to 0019, 0020 (as needed) and 0021 to 0023 (changing the number). The account and phone-change suites need `SUPABASE_SERVICE_ROLE_KEY` (they skip without it); the account suite also signs in as the seeded administrator 0917 000 0009. To clean up a leftover account first, also set `SUPABASE_SERVICE_ROLE_KEY` in the shell for that run (never in `.env.local`).
 
 > Testing two accounts in one browser: sign in with "Remember me" off in each tab (each tab keeps its own session). With "Remember me" on, tabs share one saved session, so the last sign-in applies to every tab.

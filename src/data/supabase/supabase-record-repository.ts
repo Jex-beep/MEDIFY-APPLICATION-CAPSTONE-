@@ -1,5 +1,5 @@
 import type {
-  DoseOutcome,
+  HistoryOutcome,
   HistoryPage,
   HistoryQuery,
   HistorySort,
@@ -33,11 +33,12 @@ const SORTS: Readonly<Record<HistorySort, RecordHistoryArgs['p_sort']>> = {
   status: 'status',
 };
 
-const OUTCOMES: Readonly<Record<DoseOutcome, NonNullable<RecordHistoryArgs['p_outcome']>>> = {
+const OUTCOMES: Readonly<Record<HistoryOutcome, NonNullable<RecordHistoryArgs['p_outcome']>>> = {
   onTime: 'on_time',
   late: 'late',
   skipped: 'skipped',
   notConfirmed: 'not_confirmed',
+  asNeeded: 'as_needed',
 };
 
 /** The pairing for a companion read, validated before any call; null for the user's own. */

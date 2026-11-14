@@ -59,7 +59,10 @@ export interface DoseEvent {
   recordedAt: string;
 }
 
-/** The eight dose card states from mockup 175, minus "as needed" (deferred). */
+/**
+ * The eight dose card states from mockup 175. "As needed" is not a dose state: those intakes
+ * have their own types (as-needed-types.ts, it-9).
+ */
 export type DoseCardState =
   | 'notYetOpen'
   | 'due'

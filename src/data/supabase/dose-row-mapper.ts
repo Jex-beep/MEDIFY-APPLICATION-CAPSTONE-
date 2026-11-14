@@ -47,8 +47,11 @@ export function timingFor(row: Row, scheduledAt: Date): DoseTiming | undefined {
   return { kind: 'fixed', time: `${pad(scheduledAt.getHours())}:${pad(scheduledAt.getMinutes())}` };
 }
 
-function regimenTypeOf(row: Row, isAsNeeded: boolean): RegimenType | undefined {
-  if (isAsNeeded) return 'asNeeded';
+/**
+ * A dose row is always a scheduled dose (it-9 D8), so its regimen comes from `regimen_type`
+ * alone: the medicine's as-needed flag may already be set for a change that starts tomorrow.
+ */
+function regimenTypeOf(row: Row): RegimenType | undefined {
   const raw = row.regimen_type;
   return typeof raw === 'string' && raw in REGIMEN_TYPES
     ? REGIMEN_TYPES[raw as keyof typeof REGIMEN_TYPES]
@@ -67,13 +70,14 @@ function medicationFrom(row: Row): Medication | null {
   const form = nullableStr(row, 'form');
   const priority = oneOf(row.priority, PRIORITIES);
   const mealRelation = mealFrom(row.meal_requirement);
-  const isAsNeeded = bool(row, 'is_as_needed');
+  // Still required to be a boolean, so a malformed row is rejected.
+  const flag = bool(row, 'is_as_needed');
   const stoppedAt = nullableDate(row, 'stopped_at');
-  const regimenType = isAsNeeded === undefined ? undefined : regimenTypeOf(row, isAsNeeded);
+  const regimenType = regimenTypeOf(row);
   if (!id || !accountId || !name || !dosage || form === undefined || !priority || !mealRelation) {
     return null;
   }
-  if (isAsNeeded === undefined || stoppedAt === undefined || !regimenType) return null;
+  if (flag === undefined || stoppedAt === undefined || !regimenType) return null;
   return {
     id,
     accountId,
@@ -83,7 +87,7 @@ function medicationFrom(row: Row): Medication | null {
     regimenType,
     priority,
     mealRelation,
-    isAsNeeded,
+    isAsNeeded: false,
     isActive: stoppedAt === null,
     intervalHours: intervalOf(row.interval_hours),
   };

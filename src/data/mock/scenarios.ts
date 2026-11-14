@@ -12,7 +12,7 @@ import type {
 } from '../types';
 
 import { buildHistoryEvents } from './mock-history';
-import type { StoreData } from './mock-store';
+import type { MockIntake, StoreData } from './mock-store';
 
 export type ScenarioName = 'morning' | 'evening' | 'empty' | 'medicines' | 'companions' | 'record' | 'admin';
 
@@ -51,11 +51,21 @@ interface MedicineSpec {
   stoppedAt?: (day: Date) => Date;
 }
 
+interface IntakeSpec {
+  medicationId: string;
+  /** 0 is today, -1 yesterday. */
+  dayOffset: number;
+  /** "HH:mm" */
+  at: string;
+}
+
 interface ScenarioSpec {
   /** "HH:mm" today */
   baseTime: string;
   medicines: MedicineSpec[];
   events: EventSpec[];
+  /** As-needed intakes (it-9). */
+  intakes?: IntakeSpec[];
 }
 
 function onDay(day: Date, hhmm: string): Date {
@@ -201,6 +211,11 @@ const MEDICINES: ScenarioSpec = {
     },
   ],
   events: [{ scheduleId: 'metformin-am', status: 'confirmed', at: '08:03' }],
+  // Paracetamol yesterday at 9:10 pm and today at 7:40 am, as in the seed.
+  intakes: [
+    { medicationId: 'paracetamol', dayOffset: -1, at: '21:10' },
+    { medicationId: 'paracetamol', dayOffset: 0, at: '07:40' },
+  ],
 };
 
 const SPECS: Readonly<Record<ScenarioName, ScenarioSpec>> = {
@@ -261,5 +276,12 @@ export function buildScenario(name: ScenarioName, day: Date): ScenarioData {
     };
   });
   const history = name === 'record' ? buildHistoryEvents(medicines, day) : [];
-  return { baseTime: onDay(day, spec.baseTime), profile: PROFILE, medicines, events: [...history, ...events] };
+  const intakes = (spec.intakes ?? []).map((i, index): MockIntake => ({
+    id: `${name}-intake-${index + 1}`,
+    medicationId: i.medicationId,
+    takenAt: onDay(addDays(day, i.dayOffset), i.at).toISOString(),
+    dosage: medicines.find((m) => m.id === i.medicationId)?.dosage ?? '',
+    withdrawnAt: null,
+  }));
+  return { baseTime: onDay(day, spec.baseTime), profile: PROFILE, medicines, events: [...history, ...events], intakes };
 }

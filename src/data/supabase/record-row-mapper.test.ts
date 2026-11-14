@@ -44,6 +44,13 @@ describe('record row mappers (never trusted)', () => {
     expect(trendFromRow([])).toEqual([]);
   });
 
+  it('maps an as-needed intake in History (it-9 D6)', () => {
+    const row = historyRowFrom(
+      recordHistoryRow({ outcome: 'as_needed', local_time: '14:05', period: 'afternoon', confirmed_local_time: '14:05' }),
+    );
+    expect(row).toMatchObject({ outcome: 'asNeeded', localTime: '14:05', confirmedTime: '14:05', window: null });
+  });
+
   it('maps every outcome and a window dose', () => {
     const late = historyRowFrom(recordHistoryRow({ outcome: 'late' }));
     const skipped = historyRowFrom(recordHistoryRow({ outcome: 'skipped', skipped_local_time: '20:02', confirmed_local_day: null, confirmed_local_time: null }));

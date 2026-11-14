@@ -8,6 +8,8 @@ import {
   missedLine,
   OUTCOME_LABELS,
   OUTCOME_TONES,
+  HISTORY_OUTCOME_LABELS,
+  HISTORY_OUTCOME_TONES,
   outcomeBarLabel,
   outcomeLines,
   percentChange,
@@ -69,6 +71,16 @@ describe('summarySentence (D7)', () => {
     );
     expect(summarySentence(counts(5, 0, 0, 1))).toBe('5 of 6 doses that were due were taken on time.');
     expect(summarySentence(counts(0, 0, 2, 0))).toBe('No doses were due in this period yet.');
+  });
+});
+
+describe('an as-needed intake in History (it-9 D6)', () => {
+  it('has its own label and tone, and a line with no due time', () => {
+    expect(HISTORY_OUTCOME_LABELS.asNeeded).toBe('As needed');
+    expect(HISTORY_OUTCOME_TONES.asNeeded).toBe('neutral');
+    expect(HISTORY_OUTCOME_LABELS.onTime).toBe('Taken');
+    const row = historyRow({ day: '2026-11-12', localTime: '14:05', outcome: 'asNeeded', confirmedTime: '14:05' });
+    expect(historyLine(row)).toBe(t('Taken at 2:05 pm, 12 Nov'));
   });
 });
 

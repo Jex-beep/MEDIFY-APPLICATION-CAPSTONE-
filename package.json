@@ -55,7 +55,7 @@
     "server:install": "npm install --prefix server",
     "server:test": "npm test --prefix server",
     "db:start": "npx supabase start",
-    "db:verify": "docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/schema_verification.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/companions_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/companions_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/supply_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/supply_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/record_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/record_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/account_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/account_verification_2.sql",
+    "db:verify": "docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/schema_verification.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/companions_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/companions_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/supply_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/supply_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/record_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/record_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/account_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/account_verification_2.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/as_needed_verification_1.sql && docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/tests/as_needed_verification_2.sql",
     "db:seed": "docker exec -i supabase_db_Medify psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f - < supabase/seed.sql",
     "test:int": "jest -c jest.integration.config.js --runInBand"
   },
@@ -74,11 +74,16 @@
       "!src/data/supabase/supabase-gateway.ts",
       "!src/data/supabase/supabase-companion-gateway.ts",
       "!src/data/supabase/supabase-supply-gateway.ts",
+      "!src/data/supabase/supabase-as-needed-gateway.ts",
+      "!**/*-test-helpers.ts",
       "!src/data/supabase/supabase-record-gateway.ts",
       "!src/data/supabase/index.ts",
       "!src/data/auth/supabase-auth-repository.ts",
       "!src/data/admin/supabase-admin-gateway.ts",
-      "!src/lib/supabase/reauth-client.ts"
+      "!src/lib/supabase/reauth-client.ts",
+      "!src/lib/onboarding-storage*.ts",
+      "!src/lib/ics/test-parse.ts",
+      "!src/domain/calendar-fixtures.ts"
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",

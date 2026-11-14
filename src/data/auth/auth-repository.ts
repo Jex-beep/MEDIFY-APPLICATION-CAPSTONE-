@@ -14,6 +14,8 @@ export interface AccountProfile {
   email: string | null;
   /** From the admins table (it-7 D1). Fails closed: false unless the row is there. */
   isAdmin: boolean;
+  /** IANA zone the server schedules doses in (it-8 D1), or null when unknown. */
+  timezone: string | null;
 }
 
 export type AuthErrorCode =

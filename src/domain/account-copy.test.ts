@@ -3,6 +3,7 @@ import {
   DELETION_DAYS,
   deletionStatusText,
   formatDueDate,
+  numberChangedText,
   REAUTH_WINDOW_MINUTES,
   signedOutNoticeCopy,
 } from './account-copy';
@@ -38,5 +39,24 @@ describe('account copy (it-7 D5)', () => {
     expect(DELETION_DAYS).toBe(30);
     expect(REAUTH_WINDOW_MINUTES).toBe(5);
     expect(ACCOUNT_COPY.deleteBody).toContain('30 days');
+  });
+});
+
+describe('changing the number (it-9 D9)', () => {
+  it('says what the change does, and what it does to companion requests', () => {
+    expect(ACCOUNT_COPY.phoneHint).toBe('You sign in with this number.');
+    expect(ACCOUNT_COPY.changeNumber).toBe('Change number');
+    expect(ACCOUNT_COPY.changeNumberTitle).toBe('Change your mobile number');
+    expect(ACCOUNT_COPY.changeNumberNotice).toBe(
+      'Medify will text a code to the new number to check it is yours. Companion requests sent to your old number will no longer reach you.',
+    );
+    expect(ACCOUNT_COPY.newPhoneHint).toBe('A Philippine mobile number, like 0917 555 0134.');
+    expect(ACCOUNT_COPY.checkPhoneTitle).toBe('Check your new phone');
+  });
+
+  it('confirms the new number in the local format', () => {
+    expect(numberChangedText('+639170000020')).toBe(
+      'Your mobile number is now 0917 000 0020. Use it the next time you sign in.',
+    );
   });
 });

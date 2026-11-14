@@ -7,7 +7,7 @@ jest.mock('../pdf/render-record-pdf', () => {
   if (mockLoadFails) throw new Error('chunk failed to load');
   return { renderRecordPdf: mockRender };
 });
-jest.mock('./download-file', () => ({ triggerDownload: jest.fn() }));
+jest.mock('@/lib/download-file', () => ({ triggerDownload: jest.fn() }));
 
 const FILE = 'Medify-record-Rosa-14-20-Sep-2026-20260921-081512.pdf';
 const model = buildReportModel({
@@ -21,7 +21,7 @@ const model = buildReportModel({
 
 type Modules = {
   web: typeof import('./export-record.web');
-  download: typeof import('./download-file');
+  download: typeof import('@/lib/download-file');
   errors: typeof import('./pdf-load-error');
   /** Stands in for the async import, which Jest cannot run: it goes through the jest.mock above. */
   loader: () => Promise<typeof import('../pdf/render-record-pdf')>;
@@ -33,7 +33,7 @@ function load(): Modules {
   jest.resetModules();
   return {
     web: require('./export-record.web'),
-    download: require('./download-file'),
+    download: require('@/lib/download-file'),
     errors: require('./pdf-load-error'),
     loader: () => Promise.resolve().then(() => require('../pdf/render-record-pdf')),
   };

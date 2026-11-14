@@ -268,6 +268,24 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
+-- As-needed intakes (iteration 9): Rosa took Paracetamol yesterday at 9:10 pm and today at
+-- 7:40 am (Manila). Inserted as postgres with fixed ids, so they do not move the count of 20
+-- and a re-run adds nothing. Today's is left out when the seed runs before 7:40 am.
+-- ---------------------------------------------------------------------------
+insert into as_needed_intakes (id, medication_id, owner_id, taken_at, dosage, source, client_recorded_at, created_at)
+select x.id, m.id, m.owner_id, x.taken_at, m.dosage, 'mobile', x.taken_at, x.taken_at
+  from medications m
+ cross join lateral (values
+   ('a0000000-0000-4000-8000-0000000a9001'::uuid,
+    (date_trunc('day', now() at time zone 'Asia/Manila') - interval '2 hours 50 minutes') at time zone 'Asia/Manila'),
+   ('a0000000-0000-4000-8000-0000000a9002'::uuid,
+    (date_trunc('day', now() at time zone 'Asia/Manila') + interval '7 hours 40 minutes') at time zone 'Asia/Manila')
+ ) as x (id, taken_at)
+ where m.owner_id = 'a0000000-0000-4000-8000-000000000001' and m.name = 'Paracetamol'
+   and x.taken_at <= now()
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
 -- Companions (iteration 4)
 --   Rosa's companion is Miguel (active for a week), and Miguel has also asked Rosa to be
 --   his companion (FR-04: both roles at once). Rosa has an outstanding request to

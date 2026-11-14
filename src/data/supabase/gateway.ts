@@ -14,7 +14,10 @@ export function isGatewayError(result: GatewayResult): result is { error: DbErro
 }
 
 export interface DoseGateway {
-  /** v_day_doses rows in [fromIso, toIso), scheduled medicines only, by scheduled_for. */
+  /**
+   * v_day_doses rows in [fromIso, toIso), by scheduled_for. Every row is a scheduled dose,
+   * including today's remaining doses of a medicine that becomes as-needed tomorrow (it-9 D8).
+   */
   fetchDay(fromIso: string, toIso: string): Promise<GatewayResult>;
   /** One v_day_doses row, or null. */
   fetchDose(id: string): Promise<GatewayResult>;

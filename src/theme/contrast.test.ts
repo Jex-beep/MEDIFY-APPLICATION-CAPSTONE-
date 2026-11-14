@@ -23,6 +23,15 @@ const pairs: [string, string, string][] = [
   ['takenStrong on background', c.takenStrong, c.background],
   ['onPrimary on primaryPressed', c.onPrimary, c.primaryPressed],
   ['alertStrong on surface', c.alertStrong, c.surface],
+  // it-8 landing page and onboarding
+  ['toTakeStrong on background (hero accent phrase)', c.toTakeStrong, c.background],
+  ['brandDark on background (headings)', c.brandDark, c.background],
+  ['text on accent (problem band)', c.text, c.accent],
+  ['onPrimary on brandDark (get the app panel)', c.onPrimary, c.brandDark],
+  ['toTakeStrong on surface (problem numbers)', c.toTakeStrong, c.surface],
+  ['primary on background (About Medify link)', c.primary, c.background],
+  ['textMuted on surfaceMuted (footer)', c.textMuted, c.surfaceMuted],
+  ['brandDark on surface (feature titles, slide titles)', c.brandDark, c.surface],
 ];
 
 describe('palette contrast', () => {

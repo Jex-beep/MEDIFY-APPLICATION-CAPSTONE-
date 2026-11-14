@@ -5,6 +5,7 @@ import type { AccountRepository } from '@/data/account/account-repository';
 import type { AccountProfile } from '@/data/auth/auth-repository';
 import { AuthContext, type AuthContextValue } from '@/features/auth/use-auth';
 import { useProfile } from '@/hooks/use-profile';
+import { normalizePhMobile } from '@/lib/phone';
 
 /** Test helpers for My Account: a stateful auth context and a fake account repository. */
 
@@ -16,6 +17,7 @@ export const ROSA: AccountProfile = {
   deletionDueAt: null,
   email: null,
   isAdmin: false,
+  timezone: 'Asia/Manila',
 };
 
 export function fakeAccountRepo(over: Partial<AccountRepository> = {}): jest.Mocked<AccountRepository> {
@@ -24,6 +26,9 @@ export function fakeAccountRepo(over: Partial<AccountRepository> = {}): jest.Moc
     changePassword: jest.fn(async () => ({ ok: true as const, data: null })),
     deactivate: jest.fn(async () => ({ ok: true as const, data: null })),
     requestDeletion: jest.fn(async () => ({ ok: true as const, data: { deletionDueAt: new Date(2026, 11, 15) } })),
+    requestPhoneChange: jest.fn(async (input) => ({ ok: true as const, data: { phone: normalizePhMobile(input.newPhone) ?? input.newPhone } })),
+    confirmPhoneChange: jest.fn(async (input) => ({ ok: true as const, data: { phone: input.newPhone } })),
+    resendPhoneChange: jest.fn(async () => ({ ok: true as const, data: null })),
     ...over,
   } as jest.Mocked<AccountRepository>;
 }

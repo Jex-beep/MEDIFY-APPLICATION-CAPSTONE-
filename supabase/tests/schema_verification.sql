@@ -269,17 +269,25 @@ begin
   end if;
   raise notice 'PASS FR-19: v_day_doses reports guardBlocked and loggedRecently';
 
-  -- FR-21: an as-needed medication is exempt from the guard.
+  -- FR-21 (updated in iteration 9, D1 and D8): as-needed intakes are not dose events, so no
+  -- guard applies to them. A dose_events row is always a scheduled dose and is always guarded,
+  -- even when its medicine is now flagged as-needed (a switch that starts tomorrow).
   v_other := (select id from medications where owner_id = v_rosa and name = 'Paracetamol');
+  perform record_as_needed_dose(v_other, gen_random_uuid());
+  perform record_as_needed_dose(v_other, gen_random_uuid(), true);
+  if (select count(*) from as_needed_intakes where medication_id = v_other) <> 2
+     or exists (select 1 from dose_events where medication_id = v_other) then
+    raise exception 'FAIL FR-21: two as-needed intakes in a row were not both recorded';
+  end if;
   reset role;
   v_a := pg_temp.mk_dose(v_other, now(), 'confirmed');
   v_b := pg_temp.mk_dose(v_other, now() + interval '1 minute');
   perform pg_temp.act_as(v_rosa);
-  if guard_interval_for(v_a) is not null then
-    raise exception 'FAIL FR-21: guard applies to an as-needed medication';
+  if guard_interval_for(v_a) is null then
+    raise exception 'FAIL FR-20c: a scheduled dose of a medicine now flagged as-needed has no guard';
   end if;
-  perform confirm_dose(v_b);
-  raise notice 'PASS FR-14/FR-21: as-needed medication exempt from the guard';
+  perform pg_temp.expect_error(format('select confirm_dose(%L)', v_b), 'MDG01', 'FR-20c: guarded after a switch to as-needed');
+  raise notice 'PASS FR-14/FR-21: as-needed intakes are never guarded; scheduled doses always are';
 
   -- FR-18: a deliberate skip of a due dose (updated: only while due).
   reset role;

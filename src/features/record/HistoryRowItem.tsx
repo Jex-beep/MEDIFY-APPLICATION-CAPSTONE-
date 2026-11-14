@@ -2,7 +2,15 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import type { HistoryRow } from '@/data/record-types';
-import { clockText, dayMonth, historyLine, medicineTitle, NO_VALUE, OUTCOME_LABELS, withdrawnLine } from '@/domain/record-copy';
+import {
+  clockText,
+  dayMonth,
+  HISTORY_OUTCOME_LABELS,
+  historyLine,
+  medicineTitle,
+  NO_VALUE,
+  withdrawnLine,
+} from '@/domain/record-copy';
 import { palette, radii, spacing } from '@/theme';
 
 import { OutcomeChip } from './OutcomeChip';
@@ -25,10 +33,14 @@ export function HistoryRowItem({ row, isWide }: HistoryRowItemProps) {
   const title = medicineTitle(row);
   const line = historyLine(row);
   const withdrawn = withdrawnLine(row);
-  const spoken = [title, OUTCOME_LABELS[row.outcome], line, withdrawn].filter(Boolean).join('. ');
+  const spoken = [title, HISTORY_OUTCOME_LABELS[row.outcome], line, withdrawn].filter(Boolean).join('. ');
 
   if (isWide) {
-    const scheduled = `${row.window ? WINDOW_NAMES[row.window] : clockText(row.localTime)}, ${dayMonth(row.day)}`;
+    // An as-needed intake has no scheduled time (it-9 D6).
+    const scheduled =
+      row.outcome === 'asNeeded'
+        ? HISTORY_OUTCOME_LABELS.asNeeded
+        : `${row.window ? WINDOW_NAMES[row.window] : clockText(row.localTime)}, ${dayMonth(row.day)}`;
     return (
       <View style={styles.tableRow} accessible accessibilityLabel={spoken}>
         <AppText variant="bodyStrong" style={styles.cellWide}>

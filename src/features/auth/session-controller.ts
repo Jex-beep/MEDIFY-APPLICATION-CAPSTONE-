@@ -26,6 +26,11 @@ export interface SessionDeps {
 export interface SessionController {
   mount(): Promise<void>;
   retry(): Promise<void>;
+  /**
+   * The signed-in account's number changed and is verified (it-9 D9): remember it and restart
+   * realtime once, so companion requests addressed to the new number arrive live.
+   */
+  setPhone(phone: string): void;
   dispose(): void;
 }
 
@@ -154,6 +159,13 @@ export function createSessionController(deps: SessionDeps): SessionController {
   return {
     mount,
     retry: () => mount(),
+    setPhone: (phone) => {
+      const next = normalizePhMobile(phone);
+      if (disposed || !current || !next || (known?.userId === current && known.phone === next)) return;
+      known = { userId: current, phone: next };
+      // The hub ignores a start with the same user and number, so this joins at most once.
+      hub.start(current, next);
+    },
     dispose: () => {
       disposed = true;
       unsubscribe?.();

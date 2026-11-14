@@ -55,6 +55,8 @@ describe('SupabaseRecordRepository', () => {
       p_offset: 25,
       p_pairing_id: PAIRING_ID,
     });
+    await repo.history(SELF, { ...QUERY, outcome: 'asNeeded' });
+    expect(gateway.history).toHaveBeenLastCalledWith(expect.objectContaining({ p_outcome: 'as_needed' }));
     await repo.history(SELF, { ...QUERY, sort: 'dateAsc', outcome: 'onTime' });
     expect(gateway.history).toHaveBeenLastCalledWith(
       expect.objectContaining({ p_sort: 'date_asc', p_outcome: 'on_time', p_search: null, p_medication_id: null, p_pairing_id: null }),

@@ -12,6 +12,7 @@ import { createLocalHub } from '../supabase/realtime-hub';
 import type { Backend } from '../backend';
 
 import { buildCompanionScenario } from './companion-scenarios';
+import { MockAsNeededRepository } from './mock-as-needed-repository';
 import { createScenarioClock } from './mock-clock';
 import { MockCompanionRepository } from './mock-companion-repository';
 import { MockCompanionStore } from './mock-companion-store';
@@ -55,6 +56,8 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
     followDoses(supplyStore),
   );
   const supply = new MockSupplyRepository(supplyStore, store, hub, clock);
+  // As-needed intakes move the same supply ledger as scheduled doses (it-9).
+  const asNeeded = new MockAsNeededRepository(clock, store, hub, followDoses(supplyStore));
   const medicines = new MockMedicineRepository(clock, store);
   const companions = new MockCompanionRepository(companionStore, hub, clock);
   const notices = new MockNoticeRepository(companionStore, hub, clock);
@@ -65,7 +68,7 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
   // A pairing change re-derives Today's companion lines (D12), so Today reloads too.
   companionStore.subscribe(() => store.replace(store.get()));
   return {
-    repositories: { account, admin, doses, medicines, companions, notices, supply, record, clock },
+    repositories: { account, admin, asNeeded, doses, medicines, companions, notices, supply, record, clock },
     auth: new MockAuthRepository(authStore),
     realtime: hub,
     onSignedOut: () => {},

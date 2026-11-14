@@ -81,7 +81,6 @@ export function createDoseGateway(client: SupabaseClient): DoseGateway {
           .from('v_day_doses')
           .select('*')
           .eq('owner_id', userId)
-          .eq('is_as_needed', false)
           .gte('scheduled_for', fromIso)
           .lt('scheduled_for', toIso)
           .order('scheduled_for', { ascending: true }),

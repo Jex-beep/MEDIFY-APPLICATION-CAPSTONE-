@@ -1,3 +1,5 @@
+import { MOCK_TIMEZONE } from '../mock/mock-timezone';
+
 import type { AccountProfile, AuthRepository, AuthSession } from './auth-repository';
 
 /** Mock mode (plan D1): "Rosa" is always signed in. */
@@ -9,6 +11,7 @@ export const MOCK_PROFILE: AccountProfile = {
   deletionDueAt: null,
   email: null,
   isAdmin: false,
+  timezone: MOCK_TIMEZONE,
 };
 
 /** The `admin` scenario (it-7 D6): an administrator is signed in instead. */

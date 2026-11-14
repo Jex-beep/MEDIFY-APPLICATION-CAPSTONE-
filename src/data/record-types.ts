@@ -3,6 +3,13 @@ import type { DayKey, PeriodOfDay } from './types';
 /** Record (iteration 6, D5). What a decided dose counts as; due or future doses never appear. */
 export type DoseOutcome = 'onTime' | 'late' | 'skipped' | 'notConfirmed';
 
+/**
+ * What a History row shows (it-9 D6): a decided scheduled dose, or an as-needed intake. Intakes
+ * appear in History only; every count and summary keeps DoseOutcome, so adherence never
+ * includes one.
+ */
+export type HistoryOutcome = DoseOutcome | 'asNeeded';
+
 export interface OutcomeCounts {
   onTime: number;
   late: number;
@@ -51,7 +58,7 @@ export interface HistoryQuery {
   from: DayKey;
   to: DayKey;
   medicationId?: string;
-  outcome?: DoseOutcome;
+  outcome?: HistoryOutcome;
   search?: string;
   sort: HistorySort;
   offset: number;
@@ -70,13 +77,16 @@ export interface HistoryRow {
   /** The window for a window dose, otherwise null. */
   window: PeriodOfDay | null;
   period: PeriodOfDay;
-  outcome: DoseOutcome;
+  outcome: HistoryOutcome;
   confirmedDay: DayKey | null;
   confirmedTime: string | null;
   skippedTime: string | null;
   /** The last Undo of a confirmation, if any (FR-21a). */
   withdrawnTime: string | null;
 }
+
+/** A History row that is a scheduled dose: the only kind a summary, trend or report may count. */
+export type DoseHistoryRow = HistoryRow & { outcome: DoseOutcome };
 
 export interface HistoryPage {
   total: number;

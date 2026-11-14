@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { DoseOutcome, HistoryRow, HistorySort, RecordScope } from '@/data/record-types';
+import type { HistoryOutcome, HistoryRow, HistorySort, RecordScope } from '@/data/record-types';
 import type { RecordRepository } from '@/data/repository';
 import { monthOf, previousMonth, previousWeek, weekOf, type DayRange } from '@/domain/record-range';
 
@@ -15,7 +15,7 @@ export type DatePreset = 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth' | '
 
 export interface HistoryFilterValues {
   medicationId: string | null;
-  outcome: DoseOutcome | null;
+  outcome: HistoryOutcome | null;
   preset: DatePreset;
   custom: DayRange;
   sort: HistorySort;

@@ -4,6 +4,9 @@ import {
   normalizeEmail,
   validateDeletePassword,
   validateDetails,
+  validateNewPhone,
+  validatePhoneCode,
+  validatePhonePassword,
   validatePasswordChange,
 } from './account-validation';
 
@@ -57,5 +60,29 @@ describe('validateDeletePassword', () => {
     expect(validateDeletePassword('')).toEqual({ password: 'Enter your password to continue.' });
     expect(validateDeletePassword('x')).toEqual({});
     expect(ACCOUNT_MESSAGES.deletePasswordEmpty).toBe('Enter your password to continue.');
+  });
+});
+
+describe('validateNewPhone (it-9 D9)', () => {
+  it('accepts a Philippine mobile number in any spelling and returns it in E.164', () => {
+    expect(validateNewPhone('0917 000 0020', '+639170000001')).toEqual({ phone: '+639170000020' });
+    expect(validateNewPhone('+63 917-000-0020', null)).toEqual({ phone: '+639170000020' });
+  });
+
+  it('gives a message for an empty, a wrong and an unchanged number', () => {
+    expect(validateNewPhone('  ', '+639170000001')).toEqual({ error: 'Enter your new mobile number.' });
+    expect(validateNewPhone('12345', '+639170000001')).toEqual({
+      error: 'Enter a Philippine mobile number, like 0917 555 0134.',
+    });
+    expect(validateNewPhone('0917 000 0001', '+639170000001')).toEqual({ error: 'That is already your number.' });
+    expect(validateNewPhone('0917 000 0001', '639170000001')).toEqual({ error: 'That is already your number.' });
+  });
+
+  it('checks the password and the code fields', () => {
+    expect(validatePhonePassword('')).toBe('Enter your password.');
+    expect(validatePhonePassword('x')).toBeNull();
+    expect(validatePhoneCode('12345')).toBe('Enter the 6-digit code from the SMS.');
+    expect(validatePhoneCode('12345a')).toBe('Enter the 6-digit code from the SMS.');
+    expect(validatePhoneCode('123456')).toBeNull();
   });
 });

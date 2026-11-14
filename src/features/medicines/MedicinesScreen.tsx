@@ -15,6 +15,7 @@ import { TodayError } from '@/features/today/TodayStatus';
 import { useLayout } from '@/hooks/use-layout';
 import { layout, spacing } from '@/theme';
 
+import { useMedicinesCalendar } from './calendar/MedicinesCalendar';
 import { MedicineAddedDialog } from './MedicineAddedDialog';
 import { MedicineList, MedicinesEmpty, MedicinesSkeleton } from './MedicineList';
 import {
@@ -56,6 +57,8 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
   // "Visible to your companion" only while one is active and can actually see (it-4 D12).
   const { myCompanion } = useCompanions().overview;
   const isVisibleToCompanion = myCompanion?.status === 'active' && myCompanion.isCounterpartActive;
+  const calendar = useMedicinesCalendar({ medicines, now, isWide, isBackdrop });
+  const hasList = status !== 'error' && medicines.length > 0;
 
   // The form returns here with ?notice=…&id=… (D8). Show it once (adjusting state during
   // render, as React recommends for derived updates), then clear the URL in an effect.
@@ -162,7 +165,10 @@ export function MedicinesScreen({ isBackdrop = false }: MedicinesScreenProps) {
             {actionError}
           </AppText>
         )}
+        {hasList && isWide && calendar.card}
+        {hasList && calendar.notice}
         {body()}
+        {hasList && !isWide && calendar.card}
       </View>
       {stopTarget && !isBackdrop && (
         <StopMedicineDialog

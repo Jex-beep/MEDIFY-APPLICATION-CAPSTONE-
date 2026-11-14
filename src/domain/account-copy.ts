@@ -1,4 +1,5 @@
 import { formatShortDate } from '@/lib/dates';
+import { formatLocalPhone } from '@/lib/phone';
 
 /**
  * My Account copy (it-7 D5; 164, 165, 166, 183). [SIGN-OFF] C44: the "one year" sentence is left
@@ -18,6 +19,19 @@ export const ACCOUNT_COPY = {
   nameHint: 'This is the name a companion sees in an alert.',
   phoneLabel: 'Mobile number',
   phoneHint: 'You sign in with this number.',
+  // Changing the number (it-9 D9): a dialog with the password, the new number, then the code.
+  changeNumber: 'Change number',
+  changeNumberTitle: 'Change your mobile number',
+  changeNumberPasswordLabel: 'Your password',
+  newPhoneLabel: 'New mobile number',
+  newPhoneHint: 'A Philippine mobile number, like 0917 555 0134.',
+  changeNumberNotice:
+    'Medify will text a code to the new number to check it is yours. Companion requests sent to your old number will no longer reach you.',
+  sendCode: 'Send code',
+  checkPhoneTitle: 'Check your new phone',
+  sendNewCode: 'Send a new code',
+  useDifferentNumber: 'Use a different number',
+  confirmNumber: 'Confirm number',
   emailLabel: 'Email address (optional)',
   emailHint: 'Not used for sign-in, reminders or alerts.',
   passwordLabel: 'Change password',
@@ -38,6 +52,11 @@ export const ACCOUNT_COPY = {
   deletePasswordLabel: 'Enter your password to continue',
   statusDeactivated: "Your account is deactivated, so reminders and your companion's alerts are off.",
 } as const;
+
+/** The notice on Your account after the number changed. */
+export function numberChangedText(phone: string): string {
+  return `Your mobile number is now ${formatLocalPhone(phone)}. Use it the next time you sign in.`;
+}
 
 /** "15 Dec 2026" */
 export function formatDueDate(due: Date): string {

@@ -9,6 +9,12 @@ export const ACCOUNT_ERROR_MESSAGES = {
   invalid: 'Check your name and email address, then save again.',
   wrongPasswordDelete: 'That password is not right. Try again.',
   wrongPasswordChange: 'That is not your current password. Try again.',
+  wrongPasswordPhone: 'That is not your password. Try again.',
+  invalidPhone: 'Enter a Philippine mobile number, like 0917 555 0134.',
+  phoneTaken: 'That number already has a Medify account.',
+  samePhone: 'That is already your number.',
+  codeInvalid: 'That code is not right, or it has expired. Check it, or send a new code.',
+  smsFailed: 'Medify could not send a code to that number. Check the number and try again.',
   samePassword: 'Choose a new password that is different from your current one.',
   weakPassword: AUTH_ERROR_MESSAGES.WEAK_PASSWORD.title,
   smsRequired: 'Changing your password needs a code by SMS, which this version cannot send yet.',
@@ -31,6 +37,16 @@ export const ACCOUNT_NETWORK_MESSAGES: Readonly<Record<AccountAction, string>> =
     'We could not reach Medify, so we cannot tell whether your account was deactivated. Check your connection, then open Your account again.',
   delete:
     "We could not reach Medify, so we cannot tell whether your request was received. Check your connection, then sign in again to see your account's status.",
+  phone:
+    'We could not reach Medify, so we cannot tell whether your number was changed. Check your connection, then open Your account again to see which number it shows.',
+};
+
+const WRONG_PASSWORD_MESSAGES: Readonly<Record<AccountAction, string>> = {
+  details: ACCOUNT_ERROR_MESSAGES.wrongPasswordChange,
+  password: ACCOUNT_ERROR_MESSAGES.wrongPasswordChange,
+  deactivate: ACCOUNT_ERROR_MESSAGES.wrongPasswordChange,
+  delete: ACCOUNT_ERROR_MESSAGES.wrongPasswordDelete,
+  phone: ACCOUNT_ERROR_MESSAGES.wrongPasswordPhone,
 };
 
 export type AccountError = PlainError<AccountErrorCode>;
@@ -42,9 +58,17 @@ export function accountError(code: AccountErrorCode, action: AccountAction): Acc
 export function accountMessage(code: AccountErrorCode, action: AccountAction): string {
   switch (code) {
     case 'INVALID':
-      return ACCOUNT_ERROR_MESSAGES.invalid;
+      return action === 'phone' ? ACCOUNT_ERROR_MESSAGES.invalidPhone : ACCOUNT_ERROR_MESSAGES.invalid;
     case 'WRONG_PASSWORD':
-      return action === 'delete' ? ACCOUNT_ERROR_MESSAGES.wrongPasswordDelete : ACCOUNT_ERROR_MESSAGES.wrongPasswordChange;
+      return WRONG_PASSWORD_MESSAGES[action];
+    case 'PHONE_TAKEN':
+      return ACCOUNT_ERROR_MESSAGES.phoneTaken;
+    case 'SAME_PHONE':
+      return ACCOUNT_ERROR_MESSAGES.samePhone;
+    case 'CODE_INVALID':
+      return ACCOUNT_ERROR_MESSAGES.codeInvalid;
+    case 'SMS_FAILED':
+      return ACCOUNT_ERROR_MESSAGES.smsFailed;
     case 'SAME_PASSWORD':
       return ACCOUNT_ERROR_MESSAGES.samePassword;
     case 'WEAK_PASSWORD':
@@ -106,6 +130,14 @@ export function accountErrorFromAuth(error: unknown, action: AccountAction): Acc
       return accountError('RATE_LIMITED', action);
     case 'ADMIN_DEACTIVATED':
       return accountError('ADMIN_DEACTIVATED', action);
+    // The phone change (it-9 D9): the number is registered, the code is wrong or expired, or
+    // the SMS could not be sent.
+    case 'PHONE_TAKEN':
+      return accountError('PHONE_TAKEN', action);
+    case 'CODE_INVALID':
+      return accountError('CODE_INVALID', action);
+    case 'SMS_FAILED':
+      return accountError('SMS_FAILED', action);
     case 'NETWORK':
       return accountError('NETWORK', action);
     default:

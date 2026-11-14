@@ -78,6 +78,8 @@ export class RealtimeHub implements Hub {
     const filters = [
       ...filter('dose_events', 'owner_id', userId),
       ...filter('medications', 'owner_id', userId),
+      // As-needed intakes (it-9): recorded or undone on another device.
+      ...filter('as_needed_intakes', 'owner_id', userId),
       ...filter('pairings', 'primary_user_id', userId),
       ...filter('pairings', 'companion_id', userId),
       ...(phone ? filter('pairings', 'invited_phone', phone) : []),

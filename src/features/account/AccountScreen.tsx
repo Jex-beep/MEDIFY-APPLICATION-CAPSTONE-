@@ -6,7 +6,7 @@ import { NoticeBox } from '@/components/ui/NoticeBox';
 import { Screen } from '@/components/ui/Screen';
 import { repositories } from '@/data';
 import type { AccountRepository } from '@/data/account/account-repository';
-import { ACCOUNT_COPY } from '@/domain/account-copy';
+import { ACCOUNT_COPY, numberChangedText } from '@/domain/account-copy';
 import { useAuth } from '@/features/auth/use-auth';
 import { useLayout } from '@/hooks/use-layout';
 import { spacing } from '@/theme';
@@ -47,7 +47,13 @@ export function AccountScreen({ repository = repositories.account }: AccountScre
             <NoticeBox tone="taken">{success}</NoticeBox>
           </View>
         )}
-        <DetailsCard details={details} repository={repository} isWide={isWide} onPasswordChanged={showSuccess} />
+        <DetailsCard
+          details={details}
+          repository={repository}
+          isWide={isWide}
+          onPasswordChanged={showSuccess}
+          onNumberChanged={(phone) => showSuccess(numberChangedText(phone))}
+        />
         {state === 'active' ? <DeactivateCard repository={repository} /> : <AccountStatusCard />}
         {state !== 'deletionRequested' && <DeleteCard />}
       </View>

@@ -13,6 +13,7 @@ function setup(medicines: Medicine[] = [], now: Date = at(10)) {
   const clock = fakeClock();
   const store = new MockStore({
     baseTime: now,
+    intakes: [],
     profile: { id: 'p', displayName: 'Rosa' },
     medicines,
     events: [],

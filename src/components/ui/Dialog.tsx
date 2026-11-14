@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { MedifyLogo } from '@/components/shell/MedifyLogo';
 import { elevation, palette, radii, spacing } from '@/theme';
-import { useMotion } from '@/theme/motion';
+import { easing, useMotion } from '@/theme/motion';
 
 import { AppText } from './AppText';
 
@@ -19,6 +19,47 @@ type DialogProps = {
 };
 
 const MAX_WIDTH = 360;
+const DIALOG_IN_MS = 200;
+const DIALOG_START_SCALE = 0.96;
+
+/**
+ * The card's entrance: a short fade and scale-up, as an animated style. Not a Reanimated
+ * Keyframe `entering` animation: on web those leave the card `visibility: hidden` or
+ * absolutely positioned, so the dialog never shows.
+ */
+function useCardEntrance() {
+  const reduce = useReducedMotion();
+  const progress = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    if (reduce) return;
+    progress.value = withTiming(1, { duration: DIALOG_IN_MS, easing });
+  }, [progress, reduce]);
+  const animated = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ scale: DIALOG_START_SCALE + (1 - DIALOG_START_SCALE) * progress.value }],
+  }));
+  return reduce ? null : animated;
+}
+
+/** The card, mounted only while the dialog is open so the entrance replays each time. */
+function DialogCard({ title, children, actions }: Pick<DialogProps, 'title' | 'children' | 'actions'>) {
+  const entrance = useCardEntrance();
+  return (
+    <Animated.View
+      style={[styles.card, entrance]}
+      accessibilityViewIsModal
+      role="dialog"
+      aria-modal
+      aria-label={title}>
+      <MedifyLogo size={56} hasWordmark={false} />
+      <AppText variant="heading" style={styles.center} accessibilityRole="header">
+        {title}
+      </AppText>
+      {children}
+      <View style={styles.actions}>{actions}</View>
+    </Animated.View>
+  );
+}
 
 /** Centred modal card with the Medify logo, as in 148/149. */
 export function Dialog({ isVisible, onClose, title, children, actions }: DialogProps) {
@@ -34,20 +75,9 @@ export function Dialog({ isVisible, onClose, title, children, actions }: DialogP
             accessibilityLabel="Close"
           />
         </Animated.View>
-        <Animated.View
-          entering={motion.dialogIn}
-          style={styles.card}
-          accessibilityViewIsModal
-          role="dialog"
-          aria-modal
-          aria-label={title}>
-          <MedifyLogo size={56} hasWordmark={false} />
-          <AppText variant="heading" style={styles.center} accessibilityRole="header">
-            {title}
-          </AppText>
+        <DialogCard title={title} actions={actions}>
           {children}
-          <View style={styles.actions}>{actions}</View>
-        </Animated.View>
+        </DialogCard>
       </View>
     </Modal>
   );

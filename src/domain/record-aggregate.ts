@@ -1,5 +1,6 @@
 import type {
-  DoseOutcome,
+  DoseHistoryRow,
+  HistoryOutcome,
   HistoryPage,
   HistoryQuery,
   HistoryRow,
@@ -13,7 +14,7 @@ import type {
 import type { DayKey } from '@/data/types';
 import { PERIOD_ORDER } from '@/domain/dose-rules';
 
-import { countOutcomes } from './record-outcome';
+import { countOutcomes, isDoseRow } from './record-outcome';
 import { containsDay, monthOf, weekOf, type DayRange } from './record-range';
 
 /**
@@ -21,7 +22,7 @@ import { containsDay, monthOf, weekOf, type DayRange } from './record-range';
  * record_summary / record_history / record_trend, so both backends answer alike.
  */
 
-const STATUS_ORDER: readonly DoseOutcome[] = ['notConfirmed', 'late', 'skipped', 'onTime'];
+const STATUS_ORDER: readonly HistoryOutcome[] = ['notConfirmed', 'late', 'skipped', 'onTime', 'asNeeded'];
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   return items.reduce((map, item) => {
@@ -30,21 +31,24 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
   }, new Map<string, T[]>());
 }
 
-function counts(rows: readonly HistoryRow[]): OutcomeCounts {
+function counts(rows: readonly DoseHistoryRow[]): OutcomeCounts {
   return countOutcomes(rows.map((r) => r.outcome));
 }
 
 const byName = (a: { name: string; medicationId: string }, b: { name: string; medicationId: string }) =>
   a.name.localeCompare(b.name) || a.medicationId.localeCompare(b.medicationId);
 
-/** Totals, per medicine (by name) and per day and part of day, over rows already in range. */
+/**
+ * Totals, per medicine (by name) and per day and part of day, over rows already in range.
+ * As-needed intakes are never counted (it-9 D6), whatever the caller passes.
+ */
 export function summarize(
   rows: readonly HistoryRow[],
   range: DayRange,
   generatedLocal: string,
   dosageOf: (medicationId: string) => string | undefined = () => undefined,
 ): RecordSummary {
-  const inRange = rows.filter((r) => containsDay(range, r.day));
+  const inRange = rows.filter(isDoseRow).filter((r) => containsDay(range, r.day));
   const byMedicine: MedicineCounts[] = [...groupBy(inRange, (r) => r.medicationId).values()]
     .map((group) => ({
       medicationId: group[0].medicationId,
@@ -90,7 +94,7 @@ export function bucketStart(day: DayKey, bucket: TrendBucket): DayKey {
 
 /** Per medicine, counts per week or month; only buckets with data (the screen fills gaps). */
 export function trendBuckets(rows: readonly HistoryRow[], range: DayRange, bucket: TrendBucket): TrendSeries[] {
-  const inRange = rows.filter((r) => containsDay(range, r.day));
+  const inRange = rows.filter(isDoseRow).filter((r) => containsDay(range, r.day));
   return [...groupBy(inRange, (r) => r.medicationId).values()]
     .map((group) => ({
       medicationId: group[0].medicationId,

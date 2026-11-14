@@ -1,5 +1,6 @@
 import type { AccountRepository } from './account/account-repository';
 import type { AdminRepository } from './admin/admin-repository';
+import type { AsNeededDay, AsNeededErrorCode, AsNeededIntake } from './as-needed-types';
 import type {
   CompanionErrorCode,
   CompanionOverview,
@@ -41,6 +42,26 @@ export interface DoseRepository {
   confirm(doseId: string, opts: { late: boolean }): Promise<Result<DoseView>>;
   skip(doseId: string): Promise<Result<DoseView>>;
   withdraw(doseId: string): Promise<Result<DoseView>>;
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * As-needed doses (it-9 D5): medicines with no set times, recorded when taken. They are never
+ * dose events, so they never guard, alert or count toward adherence.
+ */
+export interface AsNeededRepository {
+  /** Active as-needed medicines with that day's intakes. Throws ReadError. */
+  getDay(date: Date): Promise<AsNeededDay>;
+  /**
+   * Records an intake now. `requestId` is the intake's id: the same id sent again returns the
+   * stored intake and records nothing more, so retrying after NETWORK is safe.
+   */
+  record(
+    medicationId: string,
+    opts: { requestId: string; acknowledgeRecent: boolean },
+  ): Promise<Result<AsNeededIntake, AsNeededErrorCode>>;
+  /** Undo, for two hours after the intake (FR-21a). */
+  withdraw(intakeId: string): Promise<Result<null, AsNeededErrorCode>>;
   subscribe(listener: () => void): () => void;
 }
 
@@ -110,6 +131,8 @@ export interface Repositories {
   account: AccountRepository;
   /** Administrator screens (it-7); the server refuses everyone else. */
   admin: AdminRepository;
+  /** Recording as-needed doses (it-9). */
+  asNeeded: AsNeededRepository;
   doses: DoseRepository;
   medicines: MedicineRepository;
   companions: CompanionRepository;

@@ -13,6 +13,22 @@ const query = (over: Partial<HistoryQuery> = {}): HistoryQuery => ({
   ...over,
 });
 
+describe('as-needed intakes (it-9 D6)', () => {
+  const intake = historyRow({ id: 'prn', medicationId: 'para', medicationName: 'Paracetamol', day: '2026-09-16', localTime: '14:05', outcome: 'asNeeded' });
+  const rows = [...week157(), intake];
+
+  it('are never counted by a summary or a trend, whatever the caller passes', () => {
+    expect(summarize(rows, WEEK, 'x')).toEqual(summarize(week157(), WEEK, 'x'));
+    expect(trendBuckets(rows, WEEK, 'week')).toEqual(trendBuckets(week157(), WEEK, 'week'));
+  });
+
+  it('are listed by History, filtered by their own status, and sorted last by status', () => {
+    expect(queryHistory(rows, query()).total).toBe(week157().length + 1);
+    expect(queryHistory(rows, query({ outcome: 'asNeeded' })).rows.map((r) => r.id)).toEqual(['prn']);
+    expect(queryHistory(rows, query({ sort: 'status' })).rows.at(-1)?.id).toBe('prn');
+  });
+});
+
 describe('summarize (157 fixture)', () => {
   const rows = week157();
   const s = summarize(rows, WEEK, '2026-09-21T08:15', (id) => (id === 'met' ? '500 mg' : undefined));

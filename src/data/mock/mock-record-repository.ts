@@ -23,11 +23,11 @@ import type { DayKey, DoseView, Medicine } from '../types';
 
 import { buildDayViews } from './build-day';
 import type { MockCompanionStore } from './mock-companion-store';
-import type { MockStore } from './mock-store';
+import type { MockIntake, MockStore } from './mock-store';
+import { MOCK_TIMEZONE } from './mock-timezone';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const MOCK_TIMEZONE = 'Asia/Manila';
 
 const COMPANION_OUTCOMES: Partial<Record<CompanionDose['state'], DoseOutcome>> = {
   taken: 'onTime',
@@ -37,6 +37,29 @@ const COMPANION_OUTCOMES: Partial<Record<CompanionDose['state'], DoseOutcome>> =
 };
 
 const isScheduled = (m: Medicine) => m.versions.some((v) => v.regimen.type !== 'asNeeded');
+
+/** An as-needed intake as a History row (it-9 D6): no due time, outcome `asNeeded`. */
+function intakeRow(intake: MockIntake, medicine: Medicine): HistoryRow {
+  const takenAt = new Date(intake.takenAt);
+  const day = toDayKey(takenAt);
+  const time = hhmm(takenAt);
+  return {
+    id: intake.id,
+    medicationId: medicine.id,
+    medicationName: medicine.name,
+    dosage: intake.dosage,
+    form: medicine.form,
+    day,
+    localTime: time,
+    window: null,
+    period: periodOf(takenAt),
+    outcome: 'asNeeded',
+    confirmedDay: day,
+    confirmedTime: time,
+    skippedTime: null,
+    withdrawnTime: null,
+  };
+}
 
 /**
  * The mock Record (it-6 D5). Self scope plays the server from the shared dose store, day by
@@ -68,8 +91,15 @@ export class MockRecordRepository implements RecordRepository {
       };
     }
     const data = this.store.get();
-    const scheduled = data.medicines.filter(isScheduled);
-    const starts = scheduled.map((m) => toDayKey(new Date(m.versions[0].effectiveFrom))).sort();
+    // Medicines with scheduled doses, or with an intake that still stands (it-9 D6).
+    const intakes = this.intakeRows(scope);
+    const intakeDays = intakes.map((r) => r.day);
+    const taken = new Set(intakes.map((r) => r.medicationId));
+    const scheduled = data.medicines.filter((m) => isScheduled(m) || taken.has(m.id));
+    const starts = [
+      ...data.medicines.filter(isScheduled).map((m) => toDayKey(new Date(m.versions[0].effectiveFrom))),
+      ...intakeDays,
+    ].sort();
     return {
       displayName: data.profile.displayName,
       timezone: MOCK_TIMEZONE,
@@ -92,7 +122,8 @@ export class MockRecordRepository implements RecordRepository {
   async history(scope: RecordScope, query: HistoryQuery): Promise<HistoryPage> {
     await Promise.resolve();
     checkHistoryQuery(query);
-    return queryHistory(this.rows(scope, query), query);
+    // History alone lists as-needed intakes; summary and trend never see them.
+    return queryHistory([...this.rows(scope, query), ...this.intakeRows(scope)], query);
   }
 
   async trend(from: DayKey, to: DayKey, bucket: TrendBucket): Promise<TrendSeries[]> {
@@ -122,6 +153,16 @@ export class MockRecordRepository implements RecordRepository {
           .filter((v) => !v.medication.isAsNeeded)
           .flatMap((v) => this.rowFrom(v)),
       );
+  }
+
+  /** Intakes that still stand, for the person's own record (the mock has no companion history). */
+  private intakeRows(scope: RecordScope): HistoryRow[] {
+    if (scope.kind === 'companion') return [];
+    const data = this.store.get();
+    return data.intakes.flatMap((intake) => {
+      const medicine = data.medicines.find((m) => m.id === intake.medicationId);
+      return medicine && intake.withdrawnAt === null ? [intakeRow(intake, medicine)] : [];
+    });
   }
 
   private rowFrom(view: DoseView): HistoryRow[] {

@@ -181,13 +181,26 @@ begin
     "priority":"medium","regimen":{"type":"daily","slots":[{"timing":{"kind":"fixed","time":"23:59"}}]}}')
     ->> 'medication_id')::uuid;
   perform stop_medicine(v_live);
+  -- Updated in iteration 9 (D1, D8): an as-needed intake is not a dose event, so it is never
+  -- counted. A dose_events row is always a scheduled dose: it still counts when its medicine
+  -- is now flagged as-needed (a switch that starts tomorrow keeps today's doses in Record).
+  perform record_as_needed_dose(v_prn, gen_random_uuid());
   reset role;
-  perform pg_temp.dose(v_prn, timestamptz '2026-09-15 10:00+08', 'confirmed');
-  if exists (select 1 from record_doses(v_rex, '2026-09-14', '2026-09-20') r where r.medication_id = v_prn)
+  if exists (select 1 from record_doses(v_rex, (now() at time zone 'Asia/Manila')::date - 1,
+                                        (now() at time zone 'Asia/Manila')::date + 1) r
+              where r.medication_id = v_prn)
      or exists (select 1 from v_adherence_summary where medication_id = v_prn) then
-    raise exception 'FAIL R2: an as-needed dose was counted';
+    raise exception 'FAIL R2: an as-needed intake was counted';
   end if;
-  raise notice 'PASS R2 as-needed doses are never counted';
+  raise notice 'PASS R2 as-needed intakes are never counted';
+  v_dose := pg_temp.dose(v_prn, timestamptz '2026-09-15 10:00+08', 'confirmed');
+  if not exists (select 1 from record_doses(v_rex, '2026-09-14', '2026-09-20') r
+                  where r.id = v_dose and r.outcome = 'on_time') then
+    raise exception 'FAIL R2: a scheduled dose left Record when its medicine became as-needed';
+  end if;
+  delete from dose_events where id = v_dose;
+  delete from as_needed_intakes where medication_id = v_prn;
+  raise notice 'PASS R2 a scheduled dose of a medicine now flagged as-needed still counts';
 
   v_stop := pg_temp.mk_med(v_rex, 'R2 Stopped');
   v_dose := pg_temp.dose(v_stop, timestamptz '2026-06-10 08:00+08', 'missed');

@@ -1,3 +1,5 @@
+import { normalizePhMobile } from '@/lib/phone';
+
 import { AUTH_MESSAGES, MAX_PASSWORD, MIN_PASSWORD } from './auth-validation';
 import type { FieldErrors } from './medicine-validation';
 
@@ -11,6 +13,11 @@ export const ACCOUNT_MESSAGES = {
   passwordLong: AUTH_MESSAGES.passwordLong,
   passwordSame: 'Choose a new password that is different from your current one.',
   deletePasswordEmpty: 'Enter your password to continue.',
+  phonePasswordEmpty: 'Enter your password.',
+  newPhoneEmpty: 'Enter your new mobile number.',
+  newPhoneInvalid: 'Enter a Philippine mobile number, like 0917 555 0134.',
+  newPhoneSame: 'That is already your number.',
+  phoneCodeInvalid: 'Enter the 6-digit code from the SMS.',
 } as const;
 
 export const MAX_NAME = 80;
@@ -60,4 +67,23 @@ export function validatePasswordChange(input: { currentPassword: string; newPass
 
 export function validateDeletePassword(password: string): FieldErrors {
   return password.length === 0 ? { password: ACCOUNT_MESSAGES.deletePasswordEmpty } : {};
+}
+
+const PHONE_CODE = /^\d{6}$/;
+
+/** The new number for a change (it-9 D9): E.164 when valid, otherwise the field message. */
+export function validateNewPhone(input: string, currentPhone: string | null): { phone: string } | { error: string } {
+  if (input.trim() === '') return { error: ACCOUNT_MESSAGES.newPhoneEmpty };
+  const phone = normalizePhMobile(input);
+  if (!phone) return { error: ACCOUNT_MESSAGES.newPhoneInvalid };
+  if (currentPhone !== null && normalizePhMobile(currentPhone) === phone) return { error: ACCOUNT_MESSAGES.newPhoneSame };
+  return { phone };
+}
+
+export function validatePhonePassword(password: string): string | null {
+  return password.length === 0 ? ACCOUNT_MESSAGES.phonePasswordEmpty : null;
+}
+
+export function validatePhoneCode(code: string): string | null {
+  return PHONE_CODE.test(code) ? null : ACCOUNT_MESSAGES.phoneCodeInvalid;
 }

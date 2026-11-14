@@ -129,8 +129,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await controller.current?.retry();
     },
     clearSignedOutNotice: () => setSignedOutNotice(null),
-    updateProfile: (change) =>
-      setState((prev) => (prev.profile ? { ...prev, profile: { ...prev.profile, ...change } } : prev)),
+    updateProfile: (change) => {
+      setState((prev) => (prev.profile ? { ...prev, profile: { ...prev.profile, ...change } } : prev));
+      // A verified new number (it-9 D9): requests addressed to it must arrive live.
+      if (change.phone) controller.current?.setPhone(change.phone);
+    },
     reactivate: async () => {
       const result = await authRepository.reactivate();
       if (result.ok) withProfile(result.data);

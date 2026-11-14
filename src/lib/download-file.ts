@@ -12,13 +12,20 @@ function defaultEnv(): DownloadEnv {
 }
 
 /**
- * Hands the browser a PDF to save under `fileName`, through a hidden download link. Nothing
- * leaves the device: the link points at an in-memory blob.
+ * Hands the browser a file to save under `fileName` (a PDF by default, or the calendar text),
+ * through a hidden download link. Nothing leaves the device: the link points at an in-memory
+ * blob.
  */
-export function triggerDownload(bytes: Uint8Array, fileName: string, env: DownloadEnv = defaultEnv()): void {
+export function triggerDownload(
+  data: Uint8Array | string,
+  fileName: string,
+  mimeType = 'application/pdf',
+  env: DownloadEnv = defaultEnv(),
+): void {
   const body = env.document?.body;
   if (!body) throw new Error('No page to download from');
-  const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+  const part = typeof data === 'string' ? data : new Uint8Array(data);
+  const blob = new Blob([part], { type: mimeType });
   const url = env.url.createObjectURL(blob);
   const link = env.document.createElement('a');
   link.href = url;

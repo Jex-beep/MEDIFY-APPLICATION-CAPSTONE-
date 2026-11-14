@@ -1,5 +1,18 @@
 import type { DoseEvent, Medicine, Profile } from '../types';
 
+/** One as-needed intake (it-9). Kept when withdrawn, as on the server (FR-21a). */
+export interface MockIntake {
+  /** The request id it was recorded under. */
+  id: string;
+  medicationId: string;
+  /** ISO timestamp. */
+  takenAt: string;
+  /** The medicine's amount when it was taken. */
+  dosage: string;
+  /** ISO timestamp, or null while it stands. */
+  withdrawnAt: string | null;
+}
+
 /** Everything the mock backend holds. Replaced as a whole on each write. */
 export interface StoreData {
   baseTime: Date;
@@ -7,6 +20,8 @@ export interface StoreData {
   medicines: Medicine[];
   /** Append-only dose events. */
   events: DoseEvent[];
+  /** Append-only; a withdrawal replaces the entry with a copy carrying `withdrawnAt`. */
+  intakes: readonly MockIntake[];
 }
 
 /**

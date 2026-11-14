@@ -14,6 +14,7 @@ describe('profileFrom (review round 1: never fail open)', () => {
       deletionDueAt: null,
       email: null,
       isAdmin: false,
+      timezone: null,
     });
     const due = profileFrom(row, { state: 'deletion_requested', deletion_due_at: '2026-11-29T00:00:00Z' }, undefined);
     expect(due.state).toBe('deletionRequested');
@@ -32,6 +33,13 @@ describe('profileFrom (review round 1: never fail open)', () => {
     expect(profileFrom({ ...row, email: '' }, active, undefined).email).toBeNull();
     expect(profileFrom(row, active, undefined).isAdmin).toBe(false);
     expect(() => profileFrom(row, { state: 'banned', deletion_due_at: null }, undefined, true)).toThrow();
+  });
+
+  it('reads the timezone (it-8 D1): a non-empty string, otherwise null', () => {
+    const active = { state: 'active', deletion_due_at: null };
+    expect(profileFrom({ ...row, timezone: 'Asia/Manila' }, active, undefined).timezone).toBe('Asia/Manila');
+    expect(profileFrom({ ...row, timezone: '  ' }, active, undefined).timezone).toBeNull();
+    expect(profileFrom({ ...row, timezone: null }, active, undefined).timezone).toBeNull();
   });
 
   it('throws on an unknown state instead of reading it as active', () => {

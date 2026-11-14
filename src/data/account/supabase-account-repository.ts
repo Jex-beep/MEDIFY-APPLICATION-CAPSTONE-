@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { normalizePhMobile } from '@/lib/phone';
+
 import { isGatewayError } from '../supabase/gateway';
 import { date, isRow, nullableStr, str } from '../supabase/row-guards';
 import { runRequest } from '../supabase/supabase-gateway';
@@ -20,10 +22,18 @@ const fail = <T>(code: Parameters<typeof accountError>[0], action: AccountAction
   error: accountError(code, action),
 });
 
+interface Me {
+  userId: string;
+  phone: string;
+}
+
+const PHONE_CODE = /^\d{6}$/;
+
 /**
  * My Account on Supabase (it-7 D2-D4). The password only ever goes to GoTrue (/auth/v1): it is
- * never an RPC argument (NFR-16). A deletion request and a password change first sign in again
- * on a throwaway client; request_my_deletion then runs there, so it sees a fresh password session.
+ * never an RPC argument (NFR-16). A deletion request, a password change and a number change first
+ * sign in again on a throwaway client; request_my_deletion then runs there, so it sees a fresh
+ * password session.
  */
 export class SupabaseAccountRepository implements AccountRepository {
   private readonly client: SupabaseClient;
@@ -82,6 +92,75 @@ export class SupabaseAccountRepository implements AccountRepository {
   }
 
   /**
+   * FR-03, it-9 D9. The auth service changes a number for any valid session, so the password
+   * is checked here first with a fresh sign-in (C71). It then texts a code to the new number;
+   * the number itself changes only in confirmPhoneChange. The current number is read from the
+   * server: a session on this device may still carry a number changed on another device, and
+   * the auth service accepts "change to my own number" silently, with no code.
+   */
+  async requestPhoneChange(input: { password: string; newPhone: string }): Promise<AccountResult<{ phone: string }>> {
+    const phone = normalizePhMobile(input.newPhone);
+    if (!phone) return fail('INVALID', 'phone');
+    let me: Me | null;
+    try {
+      const { data, error } = await this.client.auth.getUser();
+      if (error) return { ok: false, error: accountErrorFromAuth(error, 'phone') };
+      me = data.user?.id && data.user.phone ? { userId: data.user.id, phone: data.user.phone } : null;
+    } catch (error) {
+      return { ok: false, error: accountErrorFromAuth(error, 'phone') };
+    }
+    if (!me) return fail('SIGNED_OUT', 'phone');
+    if (normalizePhMobile(me.phone) === phone) return fail('SAME_PHONE', 'phone');
+    return this.withReauth(
+      input.password,
+      'phone',
+      async () => {
+        try {
+          const { error } = await this.client.auth.updateUser({ phone });
+          return error ? { ok: false, error: accountErrorFromAuth(error, 'phone') } : { ok: true, data: { phone } };
+        } catch (error) {
+          return { ok: false, error: accountErrorFromAuth(error, 'phone') };
+        }
+      },
+      me,
+    );
+  }
+
+  /** The code texted to the new number. Only a right code changes the number (GoTrue checks it). */
+  async confirmPhoneChange(input: { newPhone: string; code: string }): Promise<AccountResult<{ phone: string }>> {
+    const phone = normalizePhMobile(input.newPhone);
+    if (!phone) return fail('INVALID', 'phone');
+    if (!PHONE_CODE.test(input.code)) return fail('CODE_INVALID', 'phone');
+    const me = await this.currentUser();
+    if (!me) return fail('SIGNED_OUT', 'phone');
+    try {
+      const { data, error } = await this.client.auth.verifyOtp({ phone, token: input.code, type: 'phone_change' });
+      if (error) return { ok: false, error: accountErrorFromAuth(error, 'phone') };
+      // The answer must be about this account; anything else is never reported as a change.
+      if (data.user?.id !== me.userId) return fail('UNKNOWN', 'phone');
+      // The answer normally brings a session with the new number. If not, refresh (best effort),
+      // so a later password re-entry signs in with the new number.
+      if (normalizePhMobile(data.session?.user.phone ?? '') !== phone) {
+        await this.client.auth.refreshSession().catch(() => undefined);
+      }
+      return { ok: true, data: { phone } };
+    } catch (error) {
+      return { ok: false, error: accountErrorFromAuth(error, 'phone') };
+    }
+  }
+
+  async resendPhoneChange(newPhone: string): Promise<AccountResult<null>> {
+    const phone = normalizePhMobile(newPhone);
+    if (!phone) return fail('INVALID', 'phone');
+    try {
+      const { error } = await this.client.auth.resend({ type: 'phone_change', phone });
+      return error ? { ok: false, error: accountErrorFromAuth(error, 'phone') } : { ok: true, data: null };
+    } catch (error) {
+      return { ok: false, error: accountErrorFromAuth(error, 'phone') };
+    }
+  }
+
+  /**
    * Signs in again with the password on the throwaway client, checks it is this account, runs
    * `work`, and always signs the throwaway client out. The password goes only to /auth/v1.
    */
@@ -89,8 +168,9 @@ export class SupabaseAccountRepository implements AccountRepository {
     password: string,
     action: AccountAction,
     work: (reauth: SupabaseClient) => Promise<AccountResult<T>>,
+    known?: Me,
   ): Promise<AccountResult<T>> {
-    const me = await this.currentUser();
+    const me = known ?? (await this.currentUser());
     if (!me) return fail('SIGNED_OUT', action);
     const reauth = this.reauth();
     try {
@@ -106,7 +186,7 @@ export class SupabaseAccountRepository implements AccountRepository {
     }
   }
 
-  private async currentUser(): Promise<{ userId: string; phone: string } | null> {
+  private async currentUser(): Promise<Me | null> {
     try {
       const { data } = await this.client.auth.getSession();
       const user = data.session?.user;

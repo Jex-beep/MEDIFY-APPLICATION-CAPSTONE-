@@ -77,6 +77,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, minHeight: touch.min },
   box: {
     width: BOX_WIDTH,
+    // Narrower inside a dialog on a small phone (it-9 Change number), never wider.
+    flexShrink: 1,
     height: BOX_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',

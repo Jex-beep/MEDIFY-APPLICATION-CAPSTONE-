@@ -1,11 +1,11 @@
 // Test-only builders for Record (excluded from coverage).
-import type { DoseOutcome, HistoryRow, RecordContext, RecordSummary } from '@/data/record-types';
+import type { DoseOutcome, HistoryOutcome, HistoryRow, RecordContext, RecordSummary } from '@/data/record-types';
 import type { DayKey } from '@/data/types';
 
 let seq = 0;
 
 /** A decided dose on `day` at `time`. */
-export function historyRow(over: Partial<HistoryRow> & { day: DayKey; outcome: DoseOutcome }): HistoryRow {
+export function historyRow(over: Partial<HistoryRow> & { day: DayKey; outcome: HistoryOutcome }): HistoryRow {
   seq += 1;
   const time = over.localTime ?? '08:00';
   const hour = Number(time.slice(0, 2));

@@ -22,6 +22,7 @@ function medicines(aTimes: readonly string[] = ['07:00', '08:00']) {
 function data(overrides: Partial<ScenarioData> = {}): ScenarioData {
   return {
     baseTime: at(7, 10),
+    intakes: [],
     profile: { id: 'p', displayName: 'Rosa' },
     medicines: medicines(),
     events: [],

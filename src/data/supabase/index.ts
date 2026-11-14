@@ -10,6 +10,8 @@ import { SupabaseAuthRepository } from '../auth/supabase-auth-repository';
 import { systemClock, type Backend } from '../backend';
 
 import { RealtimeHub, type RealtimeClientLike } from './realtime-hub';
+import { createAsNeededGateway } from './supabase-as-needed-gateway';
+import { SupabaseAsNeededRepository } from './supabase-as-needed-repository';
 import { createCompanionGateway } from './supabase-companion-gateway';
 import { SupabaseCompanionRepository } from './supabase-companion-repository';
 import { SupabaseDoseRepository } from './supabase-dose-repository';
@@ -42,10 +44,11 @@ export function createSupabaseBackend(source: DataSource): Backend {
   const notices = new SupabaseNoticeRepository(companionGateway, hub, systemClock);
   const supply = new SupabaseSupplyRepository(createSupplyGateway(client), hub);
   const record = new SupabaseRecordRepository(createRecordGateway(client), hub);
+  const asNeeded = new SupabaseAsNeededRepository(createAsNeededGateway(client), hub);
   const account = new SupabaseAccountRepository(client, () => reauthClient(source));
   const admin = new SupabaseAdminRepository(createAdminGateway(client));
   return {
-    repositories: { account, admin, doses, medicines, companions, notices, supply, record, clock: systemClock },
+    repositories: { account, admin, asNeeded, doses, medicines, companions, notices, supply, record, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
     realtime: hub,
     onSignedOut: () => doses.resetSession(),

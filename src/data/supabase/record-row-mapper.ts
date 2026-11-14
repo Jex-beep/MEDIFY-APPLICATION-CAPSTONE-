@@ -1,5 +1,5 @@
 import type {
-  DoseOutcome,
+  HistoryOutcome,
   HistoryPage,
   HistoryRow,
   MedicineCounts,
@@ -20,11 +20,13 @@ import { bool, isRow, oneOf, PERIODS, str, type Row } from './row-guards';
  * is off; the repository then fails the whole read, so a screen never shows partial numbers.
  */
 
-const OUTCOMES: Readonly<Record<string, DoseOutcome>> = {
+const OUTCOMES: Readonly<Record<string, HistoryOutcome>> = {
   on_time: 'onTime',
   late: 'late',
   skipped: 'skipped',
   not_confirmed: 'notConfirmed',
+  // History only (it-9 D6): an as-needed intake. Summaries never carry it.
+  as_needed: 'asNeeded',
 };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LOCAL_STAMP = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d$/;

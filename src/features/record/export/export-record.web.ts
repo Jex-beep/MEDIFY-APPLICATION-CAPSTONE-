@@ -1,6 +1,6 @@
 import type { ReportModel } from '@/domain/record-report';
+import { triggerDownload } from '@/lib/download-file';
 
-import { triggerDownload } from './download-file';
 import type { ExportResult } from './export-record';
 import { PdfLoadError } from './pdf-load-error';
 

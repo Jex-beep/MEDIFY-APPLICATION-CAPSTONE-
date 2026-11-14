@@ -46,6 +46,18 @@ describe('HistoryScreen (158)', () => {
     expect(await screen.findByRole('button', { name: 'Status filter: Not confirmed' })).toBeTruthy();
   });
 
+  it('lists an as-needed intake, and the "As needed" status asks for it (it-9 D6)', async () => {
+    const intake = historyRow({ day: '2026-09-19', outcome: 'asNeeded', medicationName: 'Paracetamol', localTime: '14:05', confirmedDay: '2026-09-19', confirmedTime: '14:05' });
+    const repo = fakeRecordRepo({ history: jest.fn(async () => ({ total: 1, rows: [intake] })) });
+    await render(<HistoryScreen repository={repo} />);
+    expect(await screen.findByText(/Taken at 2:05\spm, 19 Sep/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Status filter: All statuses' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'As needed' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(queries(repo).some((q) => q.outcome === 'asNeeded')).toBe(true));
+    expect(await screen.findByRole('button', { name: 'Status filter: As needed' })).toBeTruthy();
+  });
+
   it('says when nothing matches, and Clear filters goes back to all', async () => {
     const repo = fakeRecordRepo({ history: jest.fn(async () => ({ total: 0, rows: [] })) });
     await render(<HistoryScreen repository={repo} />);

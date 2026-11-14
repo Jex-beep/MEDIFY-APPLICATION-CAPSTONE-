@@ -88,8 +88,18 @@ describe('doseViewFromRow (plan D10)', () => {
     expect(doseViewFromRow([doseRow()])).toBeNull();
   });
 
-  it('maps an as-needed medicine', () => {
-    expect(doseViewFromRow(doseRow({ is_as_needed: true }))?.medication.regimenType).toBe('asNeeded');
+  it('a dose of a medicine now flagged as-needed maps as an ordinary scheduled dose (it-9 D8)', () => {
+    // A switch to as-needed that starts tomorrow flags the medicine at once; today's remaining
+    // doses are still scheduled doses and must stay on Today.
+    const view = doseViewFromRow(doseRow({ is_as_needed: true, regimen_type: 'daily' }));
+    expect(view?.medication.isAsNeeded).toBe(false);
+    expect(view?.medication.regimenType).toBe('daily');
+    expect(view?.state).toBe(doseViewFromRow(doseRow())?.state);
+  });
+
+  it('still rejects a row whose is_as_needed is not a boolean', () => {
+    expect(doseViewFromRow(doseRow({ is_as_needed: 'no' }))).toBeNull();
+    expect(doseViewFromRow(doseRow({ is_as_needed: undefined }))).toBeNull();
   });
 
   it('claims a late notice only on an explicit true (it-4 D12)', () => {

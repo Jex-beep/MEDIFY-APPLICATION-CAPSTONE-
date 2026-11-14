@@ -1,5 +1,5 @@
 import type { ChipTone } from '@/components/ui/Chip';
-import type { DoseOutcome, HistoryRow, OutcomeCounts, TrendBucket, TrendPoint } from '@/data/record-types';
+import type { DoseOutcome, HistoryOutcome, HistoryRow, OutcomeCounts, TrendBucket, TrendPoint } from '@/data/record-types';
 import type { DayKey, PeriodOfDay } from '@/data/types';
 import { fromDayKey } from '@/lib/dates';
 import { formatMinutes } from '@/lib/format';
@@ -26,6 +26,17 @@ export const OUTCOME_TONES: Readonly<Record<DoseOutcome, ChipTone>> = {
   late: 'late',
   skipped: 'neutral',
   notConfirmed: 'alert',
+};
+
+/** History also lists as-needed intakes (it-9 D6); counts and bars never do. */
+export const HISTORY_OUTCOME_LABELS: Readonly<Record<HistoryOutcome, string>> = {
+  ...OUTCOME_LABELS,
+  asNeeded: 'As needed',
+};
+
+export const HISTORY_OUTCOME_TONES: Readonly<Record<HistoryOutcome, ChipTone>> = {
+  ...OUTCOME_TONES,
+  asNeeded: 'neutral',
 };
 
 export function doses(n: number): string {
@@ -107,6 +118,9 @@ export function historyLine(row: HistoryRow): string {
       return row.skippedTime ? `${dueText(row)} · Skipped ${clockText(row.skippedTime)}` : dueText(row);
     case 'notConfirmed':
       return dueText(row);
+    case 'asNeeded':
+      // No due time: an intake is only ever "taken at".
+      return `Taken at ${clockText(row.localTime)}, ${dayMonth(row.day)}`;
   }
 }
 

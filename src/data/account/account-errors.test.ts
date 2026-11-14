@@ -62,3 +62,34 @@ describe('account errors (it-7 D8)', () => {
     expect(accountMessage('RATE_LIMITED', 'delete')).toBe('Too many tries. Wait a minute, then try again.');
   });
 });
+
+describe('changing the number (it-9 D9)', () => {
+  it.each([
+    ['WRONG_PASSWORD', 'That is not your password. Try again.'],
+    ['PHONE_TAKEN', 'That number already has a Medify account.'],
+    ['SAME_PHONE', 'That is already your number.'],
+    ['CODE_INVALID', 'That code is not right, or it has expired. Check it, or send a new code.'],
+    ['SMS_FAILED', 'Medify could not send a code to that number. Check the number and try again.'],
+    ['INVALID', 'Enter a Philippine mobile number, like 0917 555 0134.'],
+    [
+      'NETWORK',
+      'We could not reach Medify, so we cannot tell whether your number was changed. Check your connection, then open Your account again to see which number it shows.',
+    ],
+  ] as const)('%s', (code, message) => {
+    expect(accountMessage(code, 'phone')).toBe(message);
+  });
+
+  it('maps the auth service answers observed on the local stack', () => {
+    expect(accountErrorFromAuth({ code: 'phone_exists', status: 422 }, 'phone').code).toBe('PHONE_TAKEN');
+    expect(accountErrorFromAuth({ code: 'sms_send_failed', status: 422 }, 'phone').code).toBe('SMS_FAILED');
+    expect(accountErrorFromAuth({ code: 'otp_expired', status: 403 }, 'phone').code).toBe('CODE_INVALID');
+    expect(accountErrorFromAuth({ code: 'over_sms_send_rate_limit', status: 429 }, 'phone').code).toBe('RATE_LIMITED');
+    expect(accountErrorFromAuth({ code: 'invalid_credentials', status: 400 }, 'phone').code).toBe('WRONG_PASSWORD');
+    expect(accountErrorFromAuth({ name: 'AuthRetryableFetchError', status: 0 }, 'phone').code).toBe('NETWORK');
+  });
+
+  it('the other actions keep their wording', () => {
+    expect(accountMessage('INVALID', 'details')).toBe('Check your name and email address, then save again.');
+    expect(accountMessage('WRONG_PASSWORD', 'password')).toBe('That is not your current password. Try again.');
+  });
+});

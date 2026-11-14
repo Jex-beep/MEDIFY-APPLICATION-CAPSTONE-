@@ -5,7 +5,7 @@ export interface RecordHistoryArgs {
   p_from: string;
   p_to: string;
   p_medication_id: string | null;
-  p_outcome: 'on_time' | 'late' | 'skipped' | 'not_confirmed' | null;
+  p_outcome: 'on_time' | 'late' | 'skipped' | 'not_confirmed' | 'as_needed' | null;
   p_search: string | null;
   p_sort: 'date_desc' | 'date_asc' | 'medicine' | 'status';
   p_limit: number;

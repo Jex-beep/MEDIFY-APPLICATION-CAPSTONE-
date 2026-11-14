@@ -104,6 +104,8 @@ describeInt(SUITE, () => {
     expect(await new SupabaseAuthRepository(a).replaceCodeSession(A_PHONE, PASSWORD)).toBe(true);
     const after = (await a.auth.getSession()).data.session?.access_token ?? '';
     expect(amrMethods(after)).toContain('password');
+    // it-8 D1: the app reads the profile timezone the server schedules in.
+    expect((await new SupabaseAuthRepository(a).getProfile())?.timezone).toBe('Asia/Manila');
     const refused = await a.auth.updateUser({ password: NEW_PASSWORD, current_password: 'wrong-current' });
     expect(refused.error?.code).toBe('current_password_invalid');
     const invited = await a.rpc('invite_companion', { p_phone: '0917 000 0019' });
