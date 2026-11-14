@@ -39,6 +39,12 @@ export interface Clock {
  */
 export interface DoseRepository {
   getDay(date: Date): Promise<DayDoses>;
+  /**
+   * The scheduled doses with `from <= scheduledAt < to`, in time order, with their
+   * server-decided state (it-10 D1). Read only: used to set the phone's reminders. Throws
+   * ReadError; never a partial list.
+   */
+  listBetween(from: Date, to: Date): Promise<DoseView[]>;
   confirm(doseId: string, opts: { late: boolean }): Promise<Result<DoseView>>;
   skip(doseId: string): Promise<Result<DoseView>>;
   withdraw(doseId: string): Promise<Result<DoseView>>;

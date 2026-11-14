@@ -305,3 +305,17 @@ describe('scenario helpers', () => {
     expect(clock.now()).toEqual(at(19));
   });
 });
+
+describe('MockDoseRepository.listBetween (it-10 D1)', () => {
+  it('lists the doses scheduled between two instants, across midnight', async () => {
+    const { repo, clock } = setup();
+    clock.set(at(7, 30));
+    const doses = await repo.listBetween(at(7, 30), at(7, 30, 1));
+    expect(doses.map((d) => d.scheduledAt)).toEqual([at(8), at(7, 0, 1), at(7, 0, 1)]);
+  });
+
+  it('is empty for an empty range', async () => {
+    const { repo } = setup();
+    expect(await repo.listBetween(at(9), at(9))).toEqual([]);
+  });
+});

@@ -1,5 +1,5 @@
 import { startOfDay } from '@/domain/dose-rules';
-import { fromDayKey, isValidDayKey } from '@/lib/dates';
+import { addDays, fromDayKey, isValidDayKey } from '@/lib/dates';
 import { formatTime } from '@/lib/format';
 
 import type { DoseRepository } from '../repository';
@@ -112,6 +112,18 @@ export class MockDoseRepository implements DoseRepository {
       profile: data.profile,
       doses: buildDayViews(data, day, this.clock.now(), this.companionActiveSince()),
     };
+  }
+
+  /** Every local day the period touches, built as Today builds it (it-10 D1). */
+  async listBetween(from: Date, to: Date): Promise<DoseView[]> {
+    await Promise.resolve();
+    const data = this.store.get();
+    const now = this.clock.now();
+    const days: Date[] = [];
+    for (let day = startOfDay(from); day.getTime() < to.getTime(); day = addDays(day, 1)) days.push(day);
+    return days
+      .flatMap((day) => buildDayViews(data, day, now, this.companionActiveSince()))
+      .filter((d) => d.scheduledAt.getTime() >= from.getTime() && d.scheduledAt.getTime() < to.getTime());
   }
 
   async confirm(doseId: string, opts: { late: boolean }): Promise<Result<DoseView>> {

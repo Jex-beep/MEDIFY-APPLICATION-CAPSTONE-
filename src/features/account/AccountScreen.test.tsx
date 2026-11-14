@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
 import type { AccountProfile } from '@/data/auth/auth-repository';
+import { ACCOUNT_COPY } from '@/domain/account-copy';
+import { REMINDER_COPY } from '@/domain/reminder-copy';
 
 import { AccountScreen } from './AccountScreen';
 import { fakeAccountRepo, HeaderName, ROSA, TestAuth } from './test-auth';
@@ -68,9 +70,10 @@ describe('AccountScreen (164 / 165 / 183)', () => {
   });
 
   it('deactivate: the dialog text, one call for a double tap, then the session ends', async () => {
-    // The request takes a moment, so both taps land before it answers.
+    // The request answers only when the test says so (no timer left running after the test).
+    let answer: (result: { ok: true; data: null }) => void = () => {};
     const repo = fakeAccountRepo({
-      deactivate: jest.fn(() => new Promise((r) => setTimeout(() => r({ ok: true as const, data: null }), 50))),
+      deactivate: jest.fn(() => new Promise<{ ok: true; data: null }>((resolve) => (answer = resolve))),
     });
     const { endSession } = await renderScreen(ROSA, repo);
     await fireEvent.press(screen.getByRole('button', { name: 'Deactivate' }));
@@ -78,8 +81,44 @@ describe('AccountScreen (164 / 165 / 183)', () => {
     expect(screen.getByText(/Sign in again and confirm at any time to reactivate\.$/)).toBeTruthy();
     expect(screen.queryByText(/one year/)).toBeNull();
     const confirm = screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!;
-    await Promise.all([fireEvent.press(confirm), fireEvent.press(confirm)]);
-    await waitFor(() => expect(endSession).toHaveBeenCalledWith({ kind: 'deactivated' }));
+    // A press resolves only when its request is answered: start the first tap, tap again while
+    // it waits, then answer, so the sign-out finishes inside this test.
+    let firstTap: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      firstTap = fireEvent.press(confirm);
+    });
+    await fireEvent.press(confirm);
     expect(repo.deactivate).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answer({ ok: true, data: null });
+      await firstTap;
+    });
+    expect(endSession).toHaveBeenCalledWith({ kind: 'deactivated' });
+    expect(repo.deactivate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the dose reminders card (unsupported in mock mode)', async () => {
+    await renderScreen();
+    expect(screen.getByRole('header', { name: REMINDER_COPY.settingTitle })).toBeTruthy();
+    expect(screen.getByText(REMINDER_COPY.unsupportedBody)).toBeTruthy();
+  });
+
+  it('hides the dose reminders card from an administrator', async () => {
+    await renderScreen({ ...ROSA, isAdmin: true });
+    expect(screen.queryByText(REMINDER_COPY.unsupportedBody)).toBeNull();
+  });
+
+  it('puts the reminders card before Deactivate for an active account', async () => {
+    await renderScreen();
+    const headers = screen.getAllByRole('header').map((h) => h.props.children);
+    expect(headers.indexOf(REMINDER_COPY.settingTitle)).toBeGreaterThan(-1);
+    expect(headers.indexOf(REMINDER_COPY.settingTitle)).toBeLessThan(headers.indexOf(ACCOUNT_COPY.deactivateTitle));
+  });
+
+  it('puts the account status before the reminders card for an account that is not active', async () => {
+    await renderScreen({ ...ROSA, state: 'deactivated' });
+    const headers = screen.getAllByRole('header').map((h) => h.props.children);
+    expect(headers.indexOf('Your account is deactivated')).toBeGreaterThan(-1);
+    expect(headers.indexOf('Your account is deactivated')).toBeLessThan(headers.indexOf(REMINDER_COPY.settingTitle));
   });
 });

@@ -3,6 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { repositories } from '@/data';
 import type { DayDoses, DoseView, Result } from '@/data/types';
+import { reminders } from '@/features/reminders/reminders';
 import { formatTime } from '@/lib/format';
 
 const REFRESH_MS = 30_000;
@@ -92,11 +93,15 @@ export function useToday(): UseTodayResult {
     id: string,
     action: () => Promise<Result<DoseView>>,
     announce: (view: DoseView) => string,
+    isHandled = false,
   ): Promise<Result<DoseView>> => {
     setPendingId(id);
     try {
       const result = await action();
       if (result.ok) AccessibilityInfo.announceForAccessibility(announce(result.data));
+      // Confirmed or skipped (also when only the refresh failed): its reminder goes at once (FR-29).
+      const isRecorded = result.ok || result.error.code === 'RECORDED_NOT_REFRESHED';
+      if (isHandled && isRecorded) void reminders.doseHandled(id);
       // Recorded on the server, only the refresh failed: say so (review round 2).
       if (!result.ok && result.error.code === 'RECORDED_NOT_REFRESHED') {
         AccessibilityInfo.announceForAccessibility(result.error.message);
@@ -116,8 +121,9 @@ export function useToday(): UseTodayResult {
         () => doses.confirm(id, { late }),
         (v) =>
           `${doseName(v)} logged as taken${late ? ' late' : ''} at ${formatTime(v.loggedAt ?? clock.now())}.`,
+        true,
       ),
-    skip: (id) => run(id, () => doses.skip(id), (v) => `${doseName(v)} recorded as skipped.`),
+    skip: (id) => run(id, () => doses.skip(id), (v) => `${doseName(v)} recorded as skipped.`, true),
     withdraw: (id) =>
       run(id, () => doses.withdraw(id), (v) => `${doseName(v)} is no longer logged as taken.`),
     retry: () => {

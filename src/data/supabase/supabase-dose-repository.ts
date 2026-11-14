@@ -66,6 +66,19 @@ export class SupabaseDoseRepository implements DoseRepository {
     return { date: day, profile, doses: doses as DoseView[] };
   }
 
+  /**
+   * Reminders (it-10 D1): the same rows as Today, for any period. Tops up first, so the next
+   * two days exist; sends no sync heartbeat (only a Today read vouches for that).
+   */
+  async listBetween(from: Date, to: Date): Promise<DoseView[]> {
+    await this.topUpOnce(toDayKey(startOfDay(new Date(this.nowMs()))));
+    const rows = unwrap(await this.gateway.fetchDay(from.toISOString(), to.toISOString()));
+    if (!Array.isArray(rows)) throw new ReadError('invalid', RPC_MESSAGES.unknown);
+    const doses = rows.map(doseViewFromRow);
+    if (doses.some((d) => d === null)) throw new ReadError('invalid', RPC_MESSAGES.unknown);
+    return doses as DoseView[];
+  }
+
   confirm(doseId: string, opts: { late: boolean }): Promise<Result<DoseView>> {
     return this.write(doseId, 'confirm', () => this.gateway.confirm(doseId, opts.late));
   }

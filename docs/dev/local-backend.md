@@ -124,6 +124,33 @@ The in-app banner and badge always show while a medicine is low. The scheduler (
 
 Medify never says whether another dose is a good idea: it records what you tell it, shows the last time, and asks once more within the hour.
 
+### Dose reminders walkthrough (iteration 10)
+
+Reminders are local notifications that the phone schedules itself from the server's dose rows for the next 48 hours, topped up whenever the app is opened. There is no push server and no device token. They need Supabase mode: in mock mode and on the web, My Account says reminders are not available and nothing is scheduled.
+
+**Expo Go or a development build**
+
+- **Expo Go on Android** shows local notifications, so the whole flow can be tried there. Expect one console warning when the app starts ("expo-notifications … not fully supported in Expo Go"): it is about remote push, which Medify does not use. In Expo Go the notification carries Expo Go's name and icon, the permission belongs to Expo Go, and reminders are not re-armed after the phone restarts.
+- **A development build** (`npx expo run:android`, or `npx eas-cli@latest build --profile development`) shows Medify's own white notification icon on a dark green circle (`assets/images/notification-icon.png`, written by `node scripts/generate-app-icons.mjs`) and re-arms reminders after a reboot. Use it for the acceptance run before go-live. A web build never schedules anything.
+- iOS uses the same code but has not been checked.
+
+**Trying it on an Android phone**
+
+1. Start the stack and Expo over LAN (sections 1 and 2) and sign in as Rosa (0917 000 0001) on the phone.
+2. Today shows "Turn on dose reminders?". "Turn on reminders" opens Android's permission prompt (Android 13 and later; older versions allow notifications without asking). Allow, and the card goes. "Not now" hides it until the app is restarted; My Account → "Dose reminders" has the switch at any time.
+3. Make a dose due in about three minutes: Medicines → add a medicine (for example "Test", 1 tablet) with a time three minutes from now, every day. Saving updates the phone's reminders straight away. Keep the time at least a minute ahead: a reminder is never set for a time that has already passed.
+4. Lock the phone and wait. The notification reads like "Test — 3:42 pm" with the strength and "Open Medify to confirm when you have taken it." underneath (mockup 172). It may arrive a few minutes late if the phone is dozing (no exact-alarm permission is asked for).
+5. Tap it: Today opens with the confirmation dialog for that dose. Nothing is recorded until you press Confirm; "Not now" leaves it due. A tap on an old reminder while someone else is signed in, or while signed out, opens nothing.
+6. Confirm or skip a dose before it is due and its reminder never comes. Confirming in the browser while the phone app is open also removes it; a delivered notification leaves the tray the next time the app comes to the foreground.
+7. Delete or stop the test medicine afterwards (or `npm run db:seed`).
+
+**Permission and privacy settings**
+
+- To try the refused path, deny the prompt twice (or turn notifications off for the app in Settings → Apps → Medify or Expo Go → Notifications). My Account then explains, and "Open phone settings" opens the app's page in Settings. Allowing there and coming back turns reminders on without another tap.
+- To reset the prompt in Expo Go, clear Expo Go's storage or reinstall it; in a development build, clear the app's storage.
+- The reminder names the medicine and strength. To hide that on a locked screen, turn on "Hide sensitive content" (Settings → Notifications → Notifications on lock screen, or Privacy, depending on the maker). The "Dose reminders" channel is private, so the phone then shows only that there is a notification from the app, not its text.
+- The channel's sound and importance are fixed once the app has created it; changing them in a later version needs a new channel id.
+
 ### Record walkthrough
 
 The seed gives Rosa five weeks of history (the 35 days before the seed day): most doses taken on time, and a few confirmed late, skipped, withdrawn (Undo) or missed. It is the same for any seed run on the same day; a seed on another day gives different numbers.

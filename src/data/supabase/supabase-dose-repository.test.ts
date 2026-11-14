@@ -148,3 +148,32 @@ describe('SupabaseDoseRepository sync heartbeat (it-4 D9)', () => {
     expect(unread.recordSync).not.toHaveBeenCalled();
   });
 });
+
+describe('SupabaseDoseRepository.listBetween (it-10 D1)', () => {
+  const FROM = new Date(2026, 8, 15, 18);
+  const TO = new Date(2026, 8, 18, 18);
+
+  it('reads the server rows between two instants, topping up first, with no sync heartbeat', async () => {
+    const gateway = fakeDoseGateway({
+      fetchDay: jest.fn(async () => ok([doseRow(), doseRow({ id: DOSE_ID.replace(/1$/, '2'), scheduled_for: iso(20) })])),
+    });
+    const repo = new SupabaseDoseRepository(gateway, fakeHub(), () => new Date(2026, 8, 16, 18).getTime());
+    const doses = await repo.listBetween(FROM, TO);
+    expect(gateway.fetchDay).toHaveBeenCalledWith(FROM.toISOString(), TO.toISOString());
+    expect(doses.map((d) => d.scheduledAt.toISOString())).toEqual([iso(8), iso(20)]);
+    expect(gateway.topUp).toHaveBeenCalledTimes(1);
+    expect(gateway.recordSync).not.toHaveBeenCalled();
+    expect(gateway.fetchProfile).not.toHaveBeenCalled();
+    await repo.listBetween(FROM, TO);
+    expect(gateway.topUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws on a failed read, a bad row or a non-list, never returning a partial list', async () => {
+    const offline = fakeDoseGateway({ fetchDay: jest.fn(async () => networkError) });
+    await expect(new SupabaseDoseRepository(offline, fakeHub()).listBetween(FROM, TO)).rejects.toThrow();
+    const bad = fakeDoseGateway({ fetchDay: jest.fn(async () => ok([doseRow(), doseRow({ scheduled_for: 'soon' })])) });
+    await expect(new SupabaseDoseRepository(bad, fakeHub()).listBetween(FROM, TO)).rejects.toThrow();
+    const notList = fakeDoseGateway({ fetchDay: jest.fn(async () => ok(null)) });
+    await expect(new SupabaseDoseRepository(notList, fakeHub()).listBetween(FROM, TO)).rejects.toThrow();
+  });
+});

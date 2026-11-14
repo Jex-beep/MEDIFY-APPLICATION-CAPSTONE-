@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import { authRepository, realtime, sessionHooks } from '@/data';
 import type { AccountProfile } from '@/data/auth/auth-repository';
 import type { SignedOutNotice } from '@/domain/account-copy';
+import { reminders } from '@/features/reminders/reminders';
 import { watchAppLifecycle } from '@/lib/supabase/app-lifecycle';
 
 import { createSessionController, SIGNED_OUT, type SessionController } from './session-controller';
@@ -15,6 +16,16 @@ function deviceTimezone(): string {
   } catch {
     return 'Asia/Manila';
   }
+}
+
+/**
+ * Leaving an account (sign-out, a switch to another account, deactivation, a deletion request)
+ * also removes every dose reminder from this phone (it-10 D5): none may fire for, or be seen
+ * by, the next person.
+ */
+function leaveAccount(): void {
+  sessionHooks.onSignedOut();
+  void reminders.clear();
 }
 
 export const SESSION_WARNING =
@@ -37,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const session = createSessionController({
       auth: authRepository,
       hub: realtime,
-      onSignedOut: sessionHooks.onSignedOut,
+      onSignedOut: leaveAccount,
       setState,
     });
     controller.current = session;
@@ -66,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await authRepository.signOut();
     realtime.stop();
-    sessionHooks.onSignedOut();
+    leaveAccount();
   };
 
   const value: AuthContextValue = {

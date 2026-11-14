@@ -7,6 +7,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
 import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
+import { ReminderPromptCard } from '@/features/reminders/ReminderPromptCard';
 import { SupplyLowBanner } from '@/features/supply/SupplyLowBanner';
 import type { DoseView } from '@/data/types';
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
@@ -32,6 +33,7 @@ import { SkipDoseDialog } from './SkipDoseDialog';
 import { StatusCounters } from './StatusCounters';
 import { TodayHeader } from './TodayHeader';
 import { ActionError, TodaySkeleton, TodayError } from './TodayStatus';
+import { useDoseIntentDialog } from './use-dose-intent-dialog';
 import { useToday } from './use-today';
 
 type DialogState = { kind: 'confirm' | 'confirmLate' | 'skip'; dose: DoseView } | null;
@@ -61,6 +63,18 @@ export function TodayScreen() {
   const closeDialog = () => {
     if (!isSubmitting.current) setDialog(null);
   };
+
+  // A tapped reminder opens that dose's ordinary dialog; it never records (it-10 D9).
+  useDoseIntentDialog(today.day, today.now, {
+    onOpen: (kind, dose) => {
+      // A confirm or skip is in flight: its dialog and its answer must not move to another dose.
+      if (isSubmitting.current) return;
+      setFilter(kind === 'confirm' ? 'toTake' : 'notConfirmed');
+      openDialog({ kind, dose });
+    },
+    onNotice: setNotice,
+    onReload: today.retry,
+  });
 
   const submit = async () => {
     if (!dialog || isSubmitting.current) return;
@@ -141,6 +155,7 @@ export function TodayScreen() {
           <AccountStatusBanner />
           <CompanionAlertBanner />
           <SupplyLowBanner />
+          <ReminderPromptCard hasDoses={day.doses.length > 0} />
           {day.doses.length > 0 && (
             <StatusCounters
               counts={countByBucket(day.doses)}

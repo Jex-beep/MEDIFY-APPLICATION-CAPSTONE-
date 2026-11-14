@@ -8,6 +8,7 @@ import { repositories } from '@/data';
 import type { AccountRepository } from '@/data/account/account-repository';
 import { ACCOUNT_COPY, numberChangedText } from '@/domain/account-copy';
 import { useAuth } from '@/features/auth/use-auth';
+import { ReminderSettingsCard } from '@/features/reminders/ReminderSettingsCard';
 import { useLayout } from '@/hooks/use-layout';
 import { spacing } from '@/theme';
 
@@ -35,6 +36,7 @@ export function AccountScreen({ repository = repositories.account }: AccountScre
   };
   const details = useAccountDetails(repository, showSuccess);
   const state = profile?.state ?? 'active';
+  const reminderCard = profile?.isAdmin ? null : <ReminderSettingsCard isActive={state === 'active'} />;
 
   return (
     <Screen>
@@ -54,7 +56,18 @@ export function AccountScreen({ repository = repositories.account }: AccountScre
           onPasswordChanged={showSuccess}
           onNumberChanged={(phone) => showSuccess(numberChangedText(phone))}
         />
-        {state === 'active' ? <DeactivateCard repository={repository} /> : <AccountStatusCard />}
+        {/* An account that is not active: its status comes first, as it explains why reminders are off. */}
+        {state === 'active' ? (
+          <>
+            {reminderCard}
+            <DeactivateCard repository={repository} />
+          </>
+        ) : (
+          <>
+            <AccountStatusCard />
+            {reminderCard}
+          </>
+        )}
         {state !== 'deletionRequested' && <DeleteCard />}
       </View>
     </Screen>

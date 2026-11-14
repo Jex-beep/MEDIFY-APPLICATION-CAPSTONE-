@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import type { DoseView } from '@/data/types';
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
+import { REMINDER_COPY } from '@/domain/reminder-copy';
+import { at as on, dose, doseId, OTHER_OWNER, OWNER } from '@/domain/reminder-test-helpers';
+import { clearDoseIntent, getDoseIntent, setDoseIntent } from '@/features/reminders/dose-intent';
 
 import { asNeededDay, at, fakeAsNeeded } from './as-needed/as-needed-fixtures';
 import type { UseAsNeededResult } from './as-needed/use-as-needed';
@@ -11,6 +15,7 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/features/auth/AccountStatusBanner', () => ({ AccountStatusBanner: () => null }));
 jest.mock('@/features/companions/CompanionAlertBanner', () => ({ CompanionAlertBanner: () => null }));
 jest.mock('@/features/supply/SupplyLowBanner', () => ({ SupplyLowBanner: () => null }));
+jest.mock('@/features/reminders/ReminderPromptCard', () => ({ ReminderPromptCard: () => null }));
 
 let mockToday: UseTodayResult;
 let mockAsNeeded: UseAsNeededResult;
@@ -53,5 +58,84 @@ describe('TodayScreen with as-needed medicines (it-9 D7)', () => {
     await render(<TodayScreen />);
     expect(screen.queryByRole('button', { name: 'Add a medicine' })).toBeNull();
     expect(screen.queryByText(AS_NEEDED_COPY.noScheduled)).toBeNull();
+  });
+});
+
+describe('TodayScreen opening a dose from a tapped reminder (it-10 D9)', () => {
+  const NOW = on(20, 5);
+
+  function dayWith(doses: DoseView[]): UseTodayResult {
+    return {
+      ...emptyDay,
+      day: { date: on(0), profile: { id: OWNER, displayName: 'Rosa' }, doses },
+      now: NOW,
+      confirm: jest.fn(async (_id: string) => ({ ok: true as const, data: doses[0] })),
+      skip: jest.fn(),
+      retry: jest.fn(),
+    };
+  }
+
+  beforeEach(() => {
+    mockAsNeeded = fakeAsNeeded({ day: asNeededDay([]) });
+  });
+  afterEach(() => clearDoseIntent());
+
+  it('opens the confirm dialog for that dose and records nothing until Confirm', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    setDoseIntent({ doseId: doseId(1), ownerId: OWNER }, NOW);
+    await render(<TodayScreen />);
+    expect(await screen.findByText(/^Metformin — 8:00\spm$/)).toBeTruthy();
+    expect(getDoseIntent()).toBeNull();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+    expect(mockToday.skip).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm Metformin taken' }));
+    expect(mockToday.confirm).toHaveBeenCalledWith(doseId(1), false);
+  });
+
+  it('shows a notice, not a dialog, for a dose already logged', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'confirmed', loggedAt: on(20, 1) })]);
+    setDoseIntent({ doseId: doseId(1), ownerId: OWNER }, NOW);
+    await render(<TodayScreen />);
+    expect(await screen.findByText(REMINDER_COPY.tapAlreadyLogged)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Confirm Metformin/ })).toBeNull();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+  });
+
+  it('ignores a tap meant for another account and drops it', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    setDoseIntent({ doseId: doseId(1), ownerId: OTHER_OWNER }, NOW);
+    await render(<TodayScreen />);
+    await act(async () => {});
+    expect(getDoseIntent()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Confirm Metformin/ })).toBeNull();
+    expect(screen.queryByText(REMINDER_COPY.tapGone)).toBeNull();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+  });
+
+  it('waits for a load made after the tap: a stale "not open yet" never answers the tap', async () => {
+    // Loaded at 7:55 pm, before the evening window opened; the reminder was tapped at 8:05 pm.
+    const stale = dayWith([dose({ n: 1, state: 'notYetOpen', window: 'evening' })]);
+    mockToday = { ...stale, now: on(19, 55) };
+    setDoseIntent({ doseId: doseId(1), ownerId: OWNER }, NOW);
+    const view = await render(<TodayScreen />);
+    await act(async () => {});
+    expect(screen.queryByText(REMINDER_COPY.tapNotOpen)).toBeNull();
+    expect(getDoseIntent()).not.toBeNull();
+    expect(mockToday.retry).toHaveBeenCalledTimes(1);
+    // The reload arrives: the dose is due now.
+    const retry = mockToday.retry;
+    mockToday = { ...dayWith([dose({ n: 1, state: 'due', window: 'evening' })]), now: new Date(NOW.getTime() + 30_000), retry };
+    await view.rerender(<TodayScreen />);
+    expect(await screen.findByRole('button', { name: 'Confirm Metformin taken' })).toBeTruthy();
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+  });
+
+  it('opens an intent that arrives while Today is already showing', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    await render(<TodayScreen />);
+    expect(screen.queryByRole('button', { name: /^Confirm Metformin/ })).toBeNull();
+    await act(async () => setDoseIntent({ doseId: doseId(1), ownerId: OWNER }, NOW));
+    expect(await screen.findByRole('button', { name: 'Confirm Metformin taken' })).toBeTruthy();
   });
 });

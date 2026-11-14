@@ -15,6 +15,7 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ConfigErrorScreen } from '@/features/auth/ConfigErrorScreen';
 import { routeAccess } from '@/features/auth/route-guards';
 import { useAuth } from '@/features/auth/use-auth';
+import { ReminderBridge } from '@/features/reminders/ReminderBridge';
 import { loadOnboardingSeen, useOnboardingSeen } from '@/lib/onboarding-flag';
 import { onboardingStorage } from '@/lib/onboarding-storage';
 import { palette } from '@/theme';
@@ -110,6 +111,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={navigationTheme}>
         <AuthProvider>
+          {/* Dose reminders follow the session (it-10): bound, cleared and tapped through here. */}
+          <ReminderBridge />
           <RootStack isFontsReady={isFontsReady} />
         </AuthProvider>
         <StatusBar style="dark" />
