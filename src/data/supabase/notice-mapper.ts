@@ -42,7 +42,10 @@ function fromPayload(kind: unknown, payload: Row, base: Base): Notice | null {
     case 'dose_confirmed_late': {
       const facts = doseFacts(payload);
       const confirmedAt = date(payload, 'confirmed_at');
-      return facts && confirmedAt ? { ...base, ...facts, kind: 'doseConfirmedLate', confirmedAt } : null;
+      if (!facts || !confirmedAt) return null;
+      // it-11 D5: recorded on the phone first; only then is the arrival time worth telling.
+      const receivedAt = payload.recorded_offline === true ? date(payload, 'received_at') : undefined;
+      return { ...base, ...facts, kind: 'doseConfirmedLate', confirmedAt, ...(receivedAt ? { receivedOfflineAt: receivedAt } : {}) };
     }
     case 'primary_suspended': {
       const primaryName = str(payload, 'primary_name');

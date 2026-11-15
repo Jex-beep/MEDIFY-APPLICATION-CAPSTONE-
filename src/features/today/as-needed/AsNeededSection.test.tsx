@@ -1,11 +1,21 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
+import { OFFLINE_COPY } from '@/domain/offline-copy';
 import type { TodayFilter } from '@/domain/today';
+import { fakeOfflineStatus } from '@/features/offline/offline-status-fixtures';
+import type { OfflineStatus } from '@/features/offline/use-offline-status';
 
 import { asNeededDay, at, fakeAsNeeded, paracetamol } from './as-needed-fixtures';
 import { AsNeededSection } from './AsNeededSection';
 import type { UseAsNeededResult } from './use-as-needed';
+
+let mockOffline: OfflineStatus = fakeOfflineStatus({ isSupported: false });
+jest.mock('@/features/offline/use-offline-status', () => ({ useOfflineStatus: () => mockOffline }));
+
+beforeEach(() => {
+  mockOffline = fakeOfflineStatus({ isSupported: false });
+});
 
 async function renderSection(asNeeded: UseAsNeededResult = fakeAsNeeded(), filter: TodayFilter = 'toTake') {
   await render(<AsNeededSection asNeeded={asNeeded} filter={filter} isWide={false} />);
@@ -83,5 +93,37 @@ describe('AsNeededSection (it-9 D7)', () => {
     expect(await screen.findByText(AS_NEEDED_COPY.undoExpired)).toBeTruthy();
     expect(withdraw).toHaveBeenCalledTimes(1);
     expect(withdraw).toHaveBeenCalledWith('i1');
+  });
+});
+
+describe('AsNeededSection offline on the phone (it-11 Step 12)', () => {
+  it('a network failure while offline: says recording needs a connection, not the error', async () => {
+    mockOffline = fakeOfflineStatus({ isOffline: true });
+    await renderSection(
+      fakeAsNeeded({ status: 'error', day: null, errorMessage: AS_NEEDED_COPY.loadFailed, isNetworkError: true }),
+    );
+    expect(screen.getByText(OFFLINE_COPY.asNeededOffline)).toBeTruthy();
+    expect(screen.queryByText(AS_NEEDED_COPY.loadFailed)).toBeNull();
+  });
+
+  it('a failed refresh while offline keeps the cards with the same note', async () => {
+    mockOffline = fakeOfflineStatus({ isOffline: true });
+    await renderSection(
+      fakeAsNeeded({ status: 'error', errorMessage: AS_NEEDED_COPY.refreshFailed, isNetworkError: true }),
+    );
+    expect(screen.getByText(OFFLINE_COPY.asNeededOffline)).toBeTruthy();
+    expect(screen.queryByText(AS_NEEDED_COPY.refreshFailed)).toBeNull();
+    expect(screen.getByText('Paracetamol')).toBeTruthy();
+  });
+
+  it('another error while offline, or a network error while online: the usual error', async () => {
+    mockOffline = fakeOfflineStatus({ isOffline: true });
+    await renderSection(fakeAsNeeded({ status: 'error', day: null, errorMessage: AS_NEEDED_COPY.loadFailed }));
+    expect(screen.getByRole('alert')).toHaveTextContent(AS_NEEDED_COPY.loadFailed);
+    mockOffline = fakeOfflineStatus();
+    await renderSection(
+      fakeAsNeeded({ status: 'error', day: null, errorMessage: AS_NEEDED_COPY.loadFailed, isNetworkError: true }),
+    );
+    expect(screen.queryByText(OFFLINE_COPY.asNeededOffline)).toBeNull();
   });
 });

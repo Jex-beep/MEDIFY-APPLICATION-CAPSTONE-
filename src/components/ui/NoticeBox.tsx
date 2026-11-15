@@ -5,7 +5,7 @@ import { palette, radii, spacing, type ColorName } from '@/theme';
 
 import { AppText } from './AppText';
 
-export type NoticeTone = 'late' | 'info' | 'taken' | 'neutral';
+export type NoticeTone = 'late' | 'info' | 'taken' | 'alert' | 'neutral';
 
 type NoticeBoxProps = {
   tone?: NoticeTone;
@@ -17,6 +17,7 @@ const TEXT_TONE: Readonly<Record<NoticeTone, ColorName>> = {
   late: 'lateStrong',
   info: 'infoStrong',
   taken: 'takenStrong',
+  alert: 'alertStrong',
   neutral: 'text',
 };
 
@@ -45,5 +46,6 @@ const toneStyles = StyleSheet.create({
   late: { backgroundColor: c.lateSoft, borderColor: c.lateBorder },
   info: { backgroundColor: c.infoSoft, borderColor: c.infoStrong },
   taken: { backgroundColor: c.takenSoft, borderColor: c.takenBorder },
+  alert: { backgroundColor: c.alertSoft, borderColor: c.alertBorder },
   neutral: { backgroundColor: c.surfaceMuted, borderColor: c.border },
 });

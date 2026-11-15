@@ -151,6 +151,34 @@ Reminders are local notifications that the phone schedules itself from the serve
 - The reminder names the medicine and strength. To hide that on a locked screen, turn on "Hide sensitive content" (Settings → Notifications → Notifications on lock screen, or Privacy, depending on the maker). The "Dose reminders" channel is private, so the phone then shows only that there is a notification from the app, not its text.
 - The channel's sound and importance are fixed once the app has created it; changing them in a later version needs a new channel id.
 
+### Offline mode walkthrough (iteration 11)
+
+Offline mode is on the phone only, in Supabase mode. On the web and in mock mode nothing is saved or queued, and Today shows no offline banner (the web behaves as before: "we cannot tell whether this was recorded").
+
+**What the phone keeps** (the app's private storage, folder `medify-offline`):
+
+- `queue-<account id>.json` in the document directory (kept by Android): the confirmations and skips waiting to sync, and the "needs your attention" notices. It stays after sign-out and is sent the next time that account signs in on this phone; a deletion request removes it.
+- `day-<account id>.json` in the cache directory (Android may clear it): the last Today list read from Medify, for that day only.
+- `account.json` in the document directory: the signed-in account, so Today opens offline after a restart. Deleted on every sign-out.
+
+In Expo Go these files belong to Expo Go; clearing Expo Go's storage removes them. They may be listable with `adb shell run-as host.exp.exponent ls files/medify-offline` (debuggable builds only; not yet tried on a device, so the package name and path may differ).
+
+**Trying it on an Android phone (Expo Go)**
+
+1. Start the stack, the scheduler (section 5) and Expo over LAN (`npx expo start --lan`), and sign in as Rosa (0917 000 0001) on the phone. Open Today once while online so the list is saved.
+2. Make a dose that becomes due while you are offline: Medicines → add a medicine (for example "Test", 1 tablet, high priority) with a time a little over an hour from now, every day. Its card says "You can confirm this from h:mm" (the dose opens before its time); pick the time so that this is about five minutes away. High priority has a 15-minute grace period.
+3. Turn on airplane mode (and make sure Wi-Fi is off). Within 30 seconds, or on pull to refresh, Today shows "You are offline. Showing the list saved at h:mm." The cards keep changing state on time from the saved times: the test dose turns due at its opening time without a connection.
+4. Kill the app and reopen it in airplane mode: Today opens with the saved list (also more than an hour after the last sign-in).
+5. Confirm the test dose. The dialog says it will be saved on this phone; the card shows "Waiting to sync" and "Taken at …, saved on this phone". The banner counts the waiting confirmations. Its reminder does not fire, and it cannot be confirmed twice.
+6. Undo (before any send was tried) takes it off the queue: the card is due again and nothing reaches Medify. Confirm it again.
+7. Turn airplane mode off. Within 30 seconds (or with "Try again" on the banner) the badge goes. In the browser, Rosa's Today and Record show it confirmed at the time you tapped, not the time it synced.
+8. **Late arrival:** with the scheduler running, confirm a high-priority dose offline about 5 minutes after its time and stay offline until grace has passed by a minute or more (about 11 minutes). Miguel gets the alert marked "could not be verified", not "missed", because the phone had not synced. Go back online: the dose shows confirmed on time, and Miguel gets "Rosa has now confirmed the dose", saying it reached Medify later.
+9. **Already logged elsewhere:** confirm a dose offline, confirm the same dose in the browser, then go online. The phone shows the information notice "already logged … on another device"; there is one confirmation on the server.
+10. **Sign-out with waiting items:** confirm offline, then sign out. The dialog warns that confirmations have not reached Medify; "Stay signed in" keeps you in, "Sign out anyway" signs out. Sign in as Miguel: none of Rosa's list or items show. Sign in as Rosa again online: the waiting item is sent.
+11. Delete the test medicine afterwards (or `npm run db:seed`).
+
+Queued actions older than 72 hours (`system_timing.offline_max_age_hours`) are refused by the server and shown as "needs your attention". Nothing is sent while the app is closed.
+
 ### Record walkthrough
 
 The seed gives Rosa five weeks of history (the 35 days before the seed day): most doses taken on time, and a few confirmed late, skipped, withdrawn (Undo) or missed. It is the same for any seed run on the same day; a seed on another day gives different numbers.

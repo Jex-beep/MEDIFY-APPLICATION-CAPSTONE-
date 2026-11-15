@@ -3,6 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import type { AsNeededDay, AsNeededIntake } from '@/data/as-needed-types';
 import type { AsNeededRepository } from '@/data/repository';
+import { ReadError } from '@/data/supabase/read-error';
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
 import { NBSP } from '@/lib/format';
 
@@ -84,6 +85,21 @@ describe('useAsNeeded (it-9 D7)', () => {
     // The next signal recovers by itself.
     await act(async () => emit());
     await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+
+  it('marks a read that could not reach Medify as a network error, and clears it on success (it-11)', async () => {
+    const { repo, clock, emit } = setup();
+    repo.getDay.mockRejectedValueOnce(new ReadError('network', 'no connection'));
+    const { result } = await renderHook(() => useAsNeeded({ repo, clock }));
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.isNetworkError).toBe(true);
+    repo.getDay.mockRejectedValueOnce(new ReadError('invalid', 'bad row'));
+    await act(async () => emit());
+    await waitFor(() => expect(result.current.isNetworkError).toBe(false));
+    expect(result.current.status).toBe('error');
+    await act(async () => emit());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.isNetworkError).toBe(false);
   });
 
   it('reloads on the repository signal, every 30 seconds, and just after an Undo ends', async () => {

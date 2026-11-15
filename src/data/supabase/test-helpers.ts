@@ -97,6 +97,7 @@ export function fakeDoseGateway(overrides: Partial<DoseGateway> = {}): jest.Mock
     topUp: jest.fn(async () => ok(0)),
     fetchProfile: jest.fn(async () => ok({ id: OWNER_ID, display_name: 'Rosa' })),
     recordSync: jest.fn(async () => ok(null)),
+    recordAction: jest.fn(async () => ok({ replayed: false })),
     ...overrides,
   } as jest.Mocked<DoseGateway>;
 }

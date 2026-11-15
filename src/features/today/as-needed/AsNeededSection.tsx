@@ -5,9 +5,12 @@ import Animated from 'react-native-reanimated';
 import { AppText } from '@/components/ui/AppText';
 import { Banner } from '@/components/ui/Banner';
 import { headingProps } from '@/components/ui/heading';
+import { NoticeBox } from '@/components/ui/NoticeBox';
 import type { AsNeededIntake, AsNeededMedicine } from '@/data/as-needed-types';
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
+import { OFFLINE_COPY } from '@/domain/offline-copy';
 import type { TodayFilter } from '@/domain/today';
+import { useOfflineStatus } from '@/features/offline/use-offline-status';
 import { spacing } from '@/theme';
 import { useMotion } from '@/theme/motion';
 
@@ -40,14 +43,21 @@ export function AsNeededSection({ asNeeded, filter, isWide }: AsNeededSectionPro
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const isUndoing = useRef(false);
+  const { isOffline } = useOfflineStatus();
 
   const { day, now, status, errorMessage, pendingId } = asNeeded;
+  // Offline on the phone: as-needed records need a connection (it-11 D11), so say that instead.
+  const isOfflineFailure = status === 'error' && asNeeded.isNetworkError && isOffline;
+  const offlineNote = <NoticeBox tone="late">{OFFLINE_COPY.asNeededOffline}</NoticeBox>;
   if (!showsAsNeeded(filter)) return null;
   // A first load that failed: say so rather than hiding the section silently.
   if (!day) {
-    return status === 'error' ? (
+    if (status !== 'error') return null;
+    return isOfflineFailure ? (
+      offlineNote
+    ) : (
       <TodayError message={errorMessage ?? AS_NEEDED_COPY.loadFailed} onRetry={asNeeded.retry} />
-    ) : null;
+    );
   }
   if (day.medicines.length === 0) return null;
 
@@ -86,7 +96,8 @@ export function AsNeededSection({ asNeeded, filter, isWide }: AsNeededSectionPro
         </AppText>
         <AppText tone="textMuted">{AS_NEEDED_COPY.intro}</AppText>
       </View>
-      {status === 'error' && errorMessage && (
+      {isOfflineFailure && offlineNote}
+      {status === 'error' && errorMessage && !isOfflineFailure && (
         <TodayError message={errorMessage} onRetry={asNeeded.retry} />
       )}
       {notice && <Banner key={notice} message={notice} onDismiss={() => setNotice(null)} />}

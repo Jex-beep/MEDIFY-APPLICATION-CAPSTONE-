@@ -40,6 +40,7 @@ export function fakeAsNeeded(overrides: Partial<UseAsNeededResult> = {}): UseAsN
     day: asNeededDay(),
     now: at(14),
     errorMessage: null,
+    isNetworkError: false,
     pendingId: null,
     record: jest.fn(async () => ({ ok: true as const, data: intake('r1', at(14)) })),
     withdraw: jest.fn(async () => ({ ok: true as const, data: null })),

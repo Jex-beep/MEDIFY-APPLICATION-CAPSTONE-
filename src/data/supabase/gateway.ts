@@ -30,6 +30,23 @@ export interface DoseGateway {
   fetchProfile(): Promise<GatewayResult>;
   /** Sync heartbeat (it-4 D9): tells the server this account's app is up to date. */
   recordSync(): Promise<GatewayResult>;
+  /**
+   * record_dose_action (it-11 D2): a confirm or skip queued on the phone, idempotent by
+   * `requestId`. Answers `auth` without calling the server when the session's user is not
+   * `ownerId`, so one account's queue is never sent under another.
+   */
+  recordAction(input: DoseActionInput): Promise<GatewayResult>;
+}
+
+export interface DoseActionInput {
+  requestId: string;
+  doseId: string;
+  action: 'confirm' | 'skip';
+  ownerId: string;
+  /** ISO, the phone's clock at the tap. */
+  actedAt: string;
+  /** ISO, the phone's clock now. */
+  sentAt: string;
 }
 
 export interface MedicineGateway {

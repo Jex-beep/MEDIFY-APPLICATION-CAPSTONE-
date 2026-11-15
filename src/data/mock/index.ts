@@ -8,6 +8,7 @@ import {
   MockAuthRepository,
   MockAuthStore,
 } from '../auth/mock-auth-repository';
+import { UNSUPPORTED_OFFLINE } from '../offline/offline-sync';
 import { createLocalHub } from '../supabase/realtime-hub';
 import type { Backend } from '../backend';
 
@@ -73,6 +74,7 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
     realtime: hub,
     onSignedOut: () => {},
     autoRefresh: { start: () => {}, stop: () => {} },
+    offline: UNSUPPORTED_OFFLINE,
     doses,
     companionsMock: companions,
     loadScenario: (name) => {

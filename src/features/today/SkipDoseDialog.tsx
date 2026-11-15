@@ -4,6 +4,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import type { DoseView } from '@/data/types';
+import { OFFLINE_COPY } from '@/domain/offline-copy';
+import { useOfflineStatus } from '@/features/offline/use-offline-status';
 import { formatTime } from '@/lib/format';
 
 type SkipDoseDialogProps = {
@@ -16,6 +18,8 @@ type SkipDoseDialogProps = {
 
 /** A skip silences the companion alert (FR-18), so it gets its own prompt (D5.2). */
 export function SkipDoseDialog({ dose, isBusy, errorMessage, onSkip, onClose }: SkipDoseDialogProps) {
+  // Offline on the phone: the skip waits on this phone (it-11 Step 12).
+  const isOffline = useOfflineStatus().isOffline;
   return (
     <Dialog
       isVisible
@@ -43,6 +47,11 @@ export function SkipDoseDialog({ dose, isBusy, errorMessage, onSkip, onClose }: 
       <AppText tone="textMuted" style={styles.center}>
         This dose will be recorded as skipped on purpose, so no companion is alerted about it.
       </AppText>
+      {isOffline && (
+        <AppText tone="lateStrong" style={styles.center}>
+          {OFFLINE_COPY.dialogOfflineNote}
+        </AppText>
+      )}
       {errorMessage && (
         <AppText
           tone="alertStrong"

@@ -3,6 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 
 import { repositories } from '@/data';
 import type { DayDoses, DoseView, Result } from '@/data/types';
+import { queuedAnnouncement } from '@/domain/offline-copy';
 import { reminders } from '@/features/reminders/reminders';
 import { formatTime } from '@/lib/format';
 
@@ -98,14 +99,19 @@ export function useToday(): UseTodayResult {
     setPendingId(id);
     try {
       const result = await action();
-      if (result.ok) AccessibilityInfo.announceForAccessibility(announce(result.data));
-      // Confirmed or skipped (also when only the refresh failed): its reminder goes at once (FR-29).
-      const isRecorded = result.ok || result.error.code === 'RECORDED_NOT_REFRESHED';
-      if (isHandled && isRecorded) void reminders.doseHandled(id);
-      // Recorded on the server, only the refresh failed: say so (review round 2).
-      if (!result.ok && result.error.code === 'RECORDED_NOT_REFRESHED') {
-        AccessibilityInfo.announceForAccessibility(result.error.message);
+      if (result.ok) {
+        // Waiting to sync is never announced as saved (it-11).
+        const { pendingSync } = result.data;
+        AccessibilityInfo.announceForAccessibility(
+          pendingSync ? queuedAnnouncement(result.data, pendingSync) : announce(result.data),
+        );
       }
+      // Confirmed or skipped, also when only on this phone or only the refresh failed: its
+      // reminder goes at once (FR-29, it-11).
+      const isKept = !result.ok && (result.error.code === 'RECORDED_NOT_REFRESHED' || result.error.code === 'SAVED_ON_PHONE');
+      if (isHandled && (result.ok || isKept)) void reminders.doseHandled(id);
+      // Recorded, but it could not be shown: say so (review round 2).
+      if (isKept) AccessibilityInfo.announceForAccessibility(result.error.message);
       return result;
     } finally {
       setPendingId(null);

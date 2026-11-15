@@ -103,6 +103,19 @@ export function createDoseGateway(client: SupabaseClient): DoseGateway {
         client.from('profiles').select('id, display_name').eq('id', userId).maybeSingle(),
       ),
     recordSync: () => rpc('record_sync'),
+    recordAction: async (input) => {
+      // Never one account's queue under another session (it-11 D8); the server checks too.
+      if ((await currentUserId(client)) !== input.ownerId) return SIGNED_OUT;
+      return rpc('record_dose_action', {
+        p_request_id: input.requestId,
+        p_dose_event_id: input.doseId,
+        p_action: input.action,
+        p_acted_at: input.actedAt,
+        p_sent_at: input.sentAt,
+        p_owner_id: input.ownerId,
+        p_source: Platform.OS === 'web' ? 'web' : 'mobile',
+      });
+    },
   };
 }
 

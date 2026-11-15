@@ -93,12 +93,32 @@ export interface DoseView {
   lateOpensAt?: Date;
   /** Confirming late now would tell a companion (it-4 D12). Never assumed: absent means no. */
   companionWillHearLate?: boolean;
+  /**
+   * Set while this dose's confirm or skip is only on this phone, waiting to reach Medify
+   * (it-11 D9). The state above already shows it as logged or skipped; the screen must say
+   * "waiting to sync", never "saved".
+   */
+  pendingSync?: PendingSync;
+}
+
+/** A confirm or skip queued on this phone (it-11). */
+export interface PendingSync {
+  action: 'confirm' | 'skip';
+  /** The tap. */
+  at: Date;
+  /** False once a send was tried: Undo then has to wait for the answer (it-11 D7). */
+  canUndo: boolean;
 }
 
 export interface DayDoses {
   date: Date;
   profile: Profile;
   doses: DoseView[];
+  /**
+   * Set when the list was built from the copy saved on this phone because Medify could not be
+   * reached (it-11 D9): when that copy was read. States are worked out on the phone.
+   */
+  savedAt?: Date;
 }
 
 export type DoseErrorCode =
@@ -116,7 +136,14 @@ export type DoseErrorCode =
    * The write succeeded but its result could not be read back. Never offer a retry: close the
    * dialog and say so (review round 2).
    */
-  | 'RECORDED_NOT_REFRESHED';
+  | 'RECORDED_NOT_REFRESHED'
+  /**
+   * Kept on this phone and waiting to reach Medify, but the dose could not be shown (it-11).
+   * Like RECORDED_NOT_REFRESHED: close the dialog, never offer a retry.
+   */
+  | 'SAVED_ON_PHONE'
+  /** Undo of a confirmation that is still being sent: wait for the answer (it-11 D7). */
+  | 'SYNC_PENDING';
 
 export type Result<T, C extends string = DoseErrorCode> =
   | { ok: true; data: T }

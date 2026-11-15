@@ -88,6 +88,16 @@ describe('noticeText (D14)', () => {
     expect(plain(text.body)).toBe('The 8:00 pm Metformin dose you were told about was confirmed at 8:40 pm.');
     const windowed = noticeText({ ...BASE, ...DOSE, timing: { kind: 'window', window: 'morning' }, kind: 'doseConfirmedLate', confirmedAt: new Date(2026, 8, 14, 11, 30) });
     expect(plain(windowed.body)).toBe('The morning Metformin dose you were told about was confirmed at 11:30 am.');
+    const offline = noticeText({
+      ...BASE,
+      ...DOSE,
+      kind: 'doseConfirmedLate',
+      confirmedAt: new Date(2026, 8, 14, 20, 5),
+      receivedOfflineAt: new Date(2026, 8, 14, 21, 30),
+    });
+    expect(plain(offline.body)).toBe(
+      `The 8:00 pm Metformin dose you were told about was confirmed at 8:05 pm on Rosa's phone. The phone was offline, so this reached Medify at 9:30 pm.`,
+    );
   });
 
   it('covers every suspension reason and companion kind', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { authRepository, realtime, sessionHooks } from '@/data';
+import { authRepository, offline, realtime, sessionHooks } from '@/data';
 import type { AccountProfile } from '@/data/auth/auth-repository';
 import type { SignedOutNotice } from '@/domain/account-copy';
 import { reminders } from '@/features/reminders/reminders';
@@ -20,12 +20,14 @@ function deviceTimezone(): string {
 
 /**
  * Leaving an account (sign-out, a switch to another account, deactivation, a deletion request)
- * also removes every dose reminder from this phone (it-10 D5): none may fire for, or be seen
- * by, the next person.
+ * also removes every dose reminder from this phone (it-10 D5), and the saved Today list and
+ * account (it-11 D8): none may fire for, or be seen by, the next person. The account's waiting
+ * confirmations stay on this phone under that account only, to be sent when it signs in again.
  */
 function leaveAccount(): void {
   sessionHooks.onSignedOut();
   void reminders.clear();
+  void offline.leave();
 }
 
 export const SESSION_WARNING =
@@ -50,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hub: realtime,
       onSignedOut: leaveAccount,
       setState,
+      offline,
     });
     controller.current = session;
     void session.mount();
@@ -60,7 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         document: typeof document === 'undefined' ? undefined : document,
       },
       {
-        onForeground: () => realtime.emit(),
+        onForeground: () => {
+          realtime.emit();
+          offline.syncNow();
+        },
         startAutoRefresh: sessionHooks.autoRefresh.start,
         stopAutoRefresh: sessionHooks.autoRefresh.stop,
       },
@@ -130,7 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     sessionWarning,
     signOut,
+    prepareSignOut: () => offline.prepareSignOut(),
     endSession: async (notice) => {
+      // A deletion request leaves nothing of the account on this phone, its queue included.
+      if (notice.kind === 'deletionRequested' && state.profile) await offline.purge(state.profile.id);
       await signOut();
       // Only a real sign-out gets the notice; otherwise the account page reloads its state.
       const remaining = await authRepository.getSession().catch(() => ({ userId: 'unknown' }));

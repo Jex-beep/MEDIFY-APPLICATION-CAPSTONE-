@@ -12,6 +12,11 @@ const REFRESH_MS = 30_000;
 /** Refresh just after a boundary, so the Undo row is already gone. */
 const BOUNDARY_SLACK_MS = 250;
 
+/** A read that could not reach Medify (the repositories' `ReadError` kind 'network'). */
+function isNetworkFailure(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { kind?: unknown }).kind === 'network';
+}
+
 export type AsNeededStatus = 'loading' | 'error' | 'ready';
 
 interface LoadState {
@@ -20,6 +25,8 @@ interface LoadState {
   day: AsNeededDay | null;
   now: Date;
   errorMessage: string | null;
+  /** The last read failed because Medify could not be reached (it-11 Step 12). */
+  isNetworkError: boolean;
 }
 
 export interface UseAsNeededOptions {
@@ -53,6 +60,7 @@ export function useAsNeeded({
     day: null,
     now: clock.now(),
     errorMessage: null,
+    isNetworkError: false,
   }));
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -71,15 +79,16 @@ export function useAsNeeded({
       try {
         const day = await repo.getDay(clock.now());
         if (isStale) return;
-        setState({ status: 'ready', day, now: clock.now(), errorMessage: null });
+        setState({ status: 'ready', day, now: clock.now(), errorMessage: null, isNetworkError: false });
         scheduleBoundary(day);
-      } catch {
+      } catch (error: unknown) {
         if (isStale) return;
         // Never hide the section silently: keep what was shown and say it may be out of date.
         setState((prev) => ({
           ...prev,
           status: 'error',
           errorMessage: prev.day ? AS_NEEDED_COPY.refreshFailed : AS_NEEDED_COPY.loadFailed,
+          isNetworkError: isNetworkFailure(error),
         }));
       }
     };
@@ -140,7 +149,7 @@ export function useAsNeeded({
     record,
     withdraw,
     retry: () => {
-      setState((prev) => ({ ...prev, status: 'loading', errorMessage: null }));
+      setState((prev) => ({ ...prev, status: 'loading', errorMessage: null, isNetworkError: false }));
       setAttempt((n) => n + 1);
     },
   };

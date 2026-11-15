@@ -74,7 +74,16 @@ export type SuspensionReason = 'deactivated' | 'deletionRequested' | 'adminDeact
 
 export type Notice =
   | (NoticeBase & DoseFacts & { kind: 'doseNotConfirmed'; stage: 1 | 2; isUnverified: boolean })
-  | (NoticeBase & DoseFacts & { kind: 'doseConfirmedLate'; confirmedAt: Date })
+  | (NoticeBase &
+      DoseFacts & {
+        kind: 'doseConfirmedLate';
+        confirmedAt: Date;
+        /**
+         * Set when the confirmation was made on the phone while offline and reached Medify
+         * later (it-11 D5): when it reached Medify.
+         */
+        receivedOfflineAt?: Date;
+      })
   | (NoticeBase & { kind: 'primarySuspended'; primaryName: string; reason: SuspensionReason })
   | (NoticeBase & { kind: 'primaryResumed'; primaryName: string })
   /** FR-06 (it-7 D7): the account was erased. Written with no pairing (C49). */

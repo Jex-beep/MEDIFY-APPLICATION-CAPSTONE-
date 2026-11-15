@@ -46,6 +46,8 @@ export const authRepository = backend.auth;
 /** Realtime reload signals (a no-op hub in mock mode). */
 export const realtime = backend.realtime;
 export const sessionHooks = { onSignedOut: backend.onSignedOut, autoRefresh: backend.autoRefresh };
+/** Offline mode (it-11): status for the screens, account hooks for auth. */
+export const offline = backend.offline;
 
 /** Development-only controls for the mock backend; no-ops for Supabase. */
 export const mockControls = {

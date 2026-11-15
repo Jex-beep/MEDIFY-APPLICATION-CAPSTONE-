@@ -5,6 +5,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import type { DoseView } from '@/data/types';
+import { OFFLINE_COPY, pendingLine } from '@/domain/offline-copy';
+import { WaitingChip } from '@/features/offline/WaitingChip';
 import { formatTime } from '@/lib/format';
 import { palette, radii, spacing } from '@/theme';
 import { useMotion } from '@/theme/motion';
@@ -60,6 +62,10 @@ function CompactActions({ dose, actions }: DoseCardCompactProps) {
   }
   const wait = lateWaitText(dose, actions.now);
   if (wait) return <AppText tone="textMuted">{wait}</AppText>;
+  // A waiting confirmation already sent once: Undo has to wait for Medify's answer (it-11 D7).
+  if (dose.state === 'loggedRecently' && dose.pendingSync && !dose.pendingSync.canUndo) {
+    return <AppText tone="textMuted">{OFFLINE_COPY.syncPending}</AppText>;
+  }
   if (dose.state === 'loggedRecently') {
     const logged = dose.loggedAt ? formatTime(dose.loggedAt) : '';
     return (
@@ -93,9 +99,11 @@ export function DoseCardCompact({ dose, actions }: DoseCardCompactProps) {
             {strength(dose)} · due {formatTime(dose.scheduledAt)}
           </AppText>
         </View>
-        <Chip label={chip.label} tone={chip.tone} />
+        {/* Waiting to sync is never shown as "Taken" (it-11 Step 9). */}
+        {dose.pendingSync ? <WaitingChip /> : <Chip label={chip.label} tone={chip.tone} />}
       </View>
-      <Animated.View key={dose.state} entering={motion.fadeIn}>
+      {dose.pendingSync && <AppText tone="lateStrong">{pendingLine(dose.pendingSync)}</AppText>}
+      <Animated.View key={`${dose.state}-${dose.pendingSync ? 'waiting' : 'saved'}`} entering={motion.fadeIn}>
         <CompactActions dose={dose} actions={actions} />
       </Animated.View>
     </Animated.View>

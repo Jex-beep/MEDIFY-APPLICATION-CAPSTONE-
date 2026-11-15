@@ -2,9 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { DoseView } from '@/data/types';
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
+import { OFFLINE_COPY } from '@/domain/offline-copy';
 import { REMINDER_COPY } from '@/domain/reminder-copy';
 import { at as on, dose, doseId, OTHER_OWNER, OWNER } from '@/domain/reminder-test-helpers';
 import { clearDoseIntent, getDoseIntent, setDoseIntent } from '@/features/reminders/dose-intent';
+import { palette } from '@/theme';
 
 import { asNeededDay, at, fakeAsNeeded } from './as-needed/as-needed-fixtures';
 import type { UseAsNeededResult } from './as-needed/use-as-needed';
@@ -137,5 +139,39 @@ describe('TodayScreen opening a dose from a tapped reminder (it-10 D9)', () => {
     expect(screen.queryByRole('button', { name: /^Confirm Metformin/ })).toBeNull();
     await act(async () => setDoseIntent({ doseId: doseId(1), ownerId: OWNER }, NOW));
     expect(await screen.findByRole('button', { name: 'Confirm Metformin taken' })).toBeTruthy();
+  });
+});
+
+describe('TodayScreen when a confirmation is kept (it-11 Step 12)', () => {
+  async function confirmWith(code: 'SAVED_ON_PHONE' | 'RECORDED_NOT_REFRESHED', message: string) {
+    const due = dose({ n: 1, state: 'due' });
+    const confirm = jest.fn(async () => ({ ok: false as const, error: { code, message } }));
+    mockAsNeeded = fakeAsNeeded({ day: asNeededDay([]) });
+    mockToday = {
+      ...emptyDay,
+      day: { date: on(0), profile: { id: OWNER, displayName: 'Rosa' }, doses: [due] },
+      now: on(20, 5),
+      confirm,
+    };
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^I took Metformin/ }));
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm Metformin taken' })));
+    return confirm;
+  }
+
+  it('SAVED_ON_PHONE closes the dialog and shows the message in the late tone, with no retry', async () => {
+    const confirm = await confirmWith('SAVED_ON_PHONE', OFFLINE_COPY.savedOnPhone);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    // Only on this phone: never the green "saved" strip.
+    expect(screen.getByText(OFFLINE_COPY.savedOnPhone)).toHaveStyle({ color: palette.light.lateStrong });
+    expect(screen.queryByRole('button', { name: 'Confirm Metformin taken' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('RECORDED_NOT_REFRESHED stays green: it is on Medify', async () => {
+    const message = 'Recorded, but the list could not be refreshed.';
+    await confirmWith('RECORDED_NOT_REFRESHED', message);
+    expect(screen.getByText(message)).toHaveStyle({ color: palette.light.takenStrong });
+    expect(screen.queryByRole('button', { name: 'Confirm Metformin taken' })).toBeNull();
   });
 });

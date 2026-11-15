@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { getSupabase } from '@/lib/supabase/client';
 import type { DataSource } from '@/lib/supabase/config';
 
@@ -8,14 +10,17 @@ import { SupabaseAdminRepository } from '../admin/supabase-admin-repository';
 import { createAdminGateway } from '../admin/supabase-admin-gateway';
 import { SupabaseAuthRepository } from '../auth/supabase-auth-repository';
 import { systemClock, type Backend } from '../backend';
+import { createOfflineLayer, type OfflineLayer } from '../offline/create-offline';
+import { UNSUPPORTED_OFFLINE } from '../offline/offline-sync';
 
-import { RealtimeHub, type RealtimeClientLike } from './realtime-hub';
+import { RealtimeHub, type Hub, type RealtimeClientLike } from './realtime-hub';
 import { createAsNeededGateway } from './supabase-as-needed-gateway';
 import { SupabaseAsNeededRepository } from './supabase-as-needed-repository';
 import { createCompanionGateway } from './supabase-companion-gateway';
 import { SupabaseCompanionRepository } from './supabase-companion-repository';
 import { SupabaseDoseRepository } from './supabase-dose-repository';
 import { createDoseGateway, createMedicineGateway } from './supabase-gateway';
+import type { DoseGateway } from './gateway';
 import { SupabaseMedicineRepository } from './supabase-medicine-repository';
 import { SupabaseNoticeRepository } from './supabase-notice-repository';
 import { createRecordGateway } from './supabase-record-gateway';
@@ -37,7 +42,9 @@ export function createSupabaseBackend(source: DataSource): Backend {
     setAuth: () => client.realtime.setAuth(),
   };
   const hub = new RealtimeHub(() => realtimeClient);
-  const doses = new SupabaseDoseRepository(createDoseGateway(client), hub);
+  const offline = Platform.OS === 'web' ? null : phoneOffline(createDoseGateway(client), hub);
+  const inner = offline?.inner ?? new SupabaseDoseRepository(createDoseGateway(client), hub);
+  const doses = offline?.doses ?? inner;
   const medicines = new SupabaseMedicineRepository(createMedicineGateway(client), hub, systemClock);
   const companionGateway = createCompanionGateway(client);
   const companions = new SupabaseCompanionRepository(companionGateway, hub);
@@ -51,10 +58,18 @@ export function createSupabaseBackend(source: DataSource): Backend {
     repositories: { account, admin, asNeeded, doses, medicines, companions, notices, supply, record, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
     realtime: hub,
-    onSignedOut: () => doses.resetSession(),
+    onSignedOut: () => inner.resetSession(),
     autoRefresh: {
       start: () => void client.auth.startAutoRefresh(),
       stop: () => void client.auth.stopAutoRefresh(),
     },
+    offline: offline?.sync ?? UNSUPPORTED_OFFLINE,
   };
+}
+
+/** Offline mode on the phone only (it-11 D10); the file store is loaded only there. */
+function phoneOffline(gateway: DoseGateway, hub: Hub): OfflineLayer {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { fileTextStore } = require('@/lib/offline/file-text-store') as typeof import('@/lib/offline/file-text-store');
+  return createOfflineLayer(gateway, hub, { durable: fileTextStore('document'), cache: fileTextStore('cache') });
 }

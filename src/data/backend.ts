@@ -1,4 +1,5 @@
 import type { AuthRepository } from './auth/auth-repository';
+import type { OfflineHandle } from './offline/offline-sync';
 import type { Repositories } from './repository';
 import type { Hub } from './supabase/realtime-hub';
 
@@ -11,6 +12,8 @@ export interface Backend {
   onSignedOut(): void;
   /** Native token refresh loop, tied to the app being in the foreground. */
   autoRefresh: { start(): void; stop(): void };
+  /** Offline mode (it-11): the phone in Supabase mode; unsupported on the web and in mock mode. */
+  offline: OfflineHandle;
 }
 
 export const systemClock = { now: (): Date => new Date() };

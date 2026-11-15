@@ -4,6 +4,8 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import type { DoseView } from '@/data/types';
+import { OFFLINE_COPY } from '@/domain/offline-copy';
+import { useOfflineStatus } from '@/features/offline/use-offline-status';
 import { formatTime } from '@/lib/format';
 
 import { doseSummary } from './dose-copy';
@@ -34,6 +36,8 @@ export function ConfirmDoseDialog({
   onConfirm,
   onClose,
 }: ConfirmDoseDialogProps) {
+  // Offline on the phone: the confirmation waits on this phone (it-11 Step 12).
+  const isOffline = useOfflineStatus().isOffline;
   const title = `${dose.medication.name} — ${formatTime(dose.scheduledAt)}`;
   const undoText = undoUntil
     ? `Undo stays on the card until ${formatTime(undoUntil)}.`
@@ -71,6 +75,11 @@ export function ConfirmDoseDialog({
       <AppText tone="textMuted" style={styles.center}>
         {body}
       </AppText>
+      {isOffline && (
+        <AppText tone="lateStrong" style={styles.center}>
+          {OFFLINE_COPY.dialogOfflineNote}
+        </AppText>
+      )}
       {errorMessage && (
         <AppText
           tone="alertStrong"

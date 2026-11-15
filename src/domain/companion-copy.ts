@@ -53,7 +53,9 @@ export function noticeText(notice: Notice): NoticeText {
         notice.timing.kind === 'window' ? notice.timing.window : formatTime(notice.scheduledAt);
       return {
         title: `${notice.primaryName} has now confirmed the dose`,
-        body: `The ${when} ${notice.medicationName} dose you were told about was confirmed at ${formatTime(notice.confirmedAt)}.`,
+        body: notice.receivedOfflineAt
+          ? `The ${when} ${notice.medicationName} dose you were told about was confirmed at ${formatTime(notice.confirmedAt)} on ${notice.primaryName}'s phone. The phone was offline, so this reached Medify at ${formatTime(notice.receivedOfflineAt)}.`
+          : `The ${when} ${notice.medicationName} dose you were told about was confirmed at ${formatTime(notice.confirmedAt)}.`,
       };
     }
     case 'primarySuspended':

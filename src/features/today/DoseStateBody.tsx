@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
-import type { DoseView } from '@/data/types';
+import type { DoseView, PendingSync } from '@/data/types';
+import { OFFLINE_COPY, pendingLine } from '@/domain/offline-copy';
+import { WaitingChip } from '@/features/offline/WaitingChip';
 import { formatTime } from '@/lib/format';
 import { palette, spacing, type ColorName } from '@/theme';
 
@@ -75,8 +77,51 @@ function DueButtons({ dose, actions }: DoseStateBodyProps) {
   );
 }
 
+function UndoButton({ dose, actions }: DoseStateBodyProps) {
+  const logged = dose.loggedAt ? formatTime(dose.loggedAt) : '';
+  return (
+    <Button
+      label="Undo"
+      accessibilityLabel={`Undo ${dose.medication.name}, logged at ${logged}`}
+      onPress={() => actions.onUndo(dose)}
+      isBusy={actions.pendingId === dose.id}
+      icon={
+        <SymbolView
+          name={{ ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' }}
+          size={ICON_SIZE}
+          tintColor={palette.light.onPrimary}
+          fallback={null}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * A confirm or skip only on this phone (it-11 Step 9): "Waiting to sync", never the "saved"
+ * tick. Undo stays while the confirmation still counts as recent and was never sent.
+ */
+function PendingBody({ dose, actions, pending }: DoseStateBodyProps & { pending: PendingSync }) {
+  return (
+    <View style={styles.stack}>
+      <WaitingChip />
+      <AppText tone="lateStrong">{pendingLine(pending)}</AppText>
+      {/* Once a send was tried, Undo has to wait for Medify's answer (it-11 D7). */}
+      {dose.state === 'loggedRecently' && pending.canUndo && (
+        <View style={styles.undoRow}>
+          <UndoButton dose={dose} actions={actions} />
+        </View>
+      )}
+      {dose.state === 'loggedRecently' && !pending.canUndo && (
+        <AppText tone="textMuted">{OFFLINE_COPY.syncPending}</AppText>
+      )}
+    </View>
+  );
+}
+
 /** The body of a detailed dose card for each of the states in D2 (mockup 175). */
 export function DoseStateBody({ dose, actions }: DoseStateBodyProps) {
+  if (dose.pendingSync) return <PendingBody dose={dose} actions={actions} pending={dose.pendingSync} />;
   const logged = dose.loggedAt ? formatTime(dose.loggedAt) : '';
   const wait = lateWaitText(dose, actions.now);
   switch (dose.state) {
@@ -98,20 +143,7 @@ export function DoseStateBody({ dose, actions }: DoseStateBodyProps) {
           <CheckLine text={`You logged this at ${logged}`} tone="takenStrong" />
           <AppText tone="takenStrong">You do not need to take this again right now.</AppText>
           <View style={styles.undoRow}>
-            <Button
-              label="Undo"
-              accessibilityLabel={`Undo ${dose.medication.name}, logged at ${logged}`}
-              onPress={() => actions.onUndo(dose)}
-              isBusy={actions.pendingId === dose.id}
-              icon={
-                <SymbolView
-                  name={{ ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' }}
-                  size={ICON_SIZE}
-                  tintColor={palette.light.onPrimary}
-                  fallback={null}
-                />
-              }
-            />
+            <UndoButton dose={dose} actions={actions} />
             <AppText tone="takenStrong">{undoAvailability(dose)}</AppText>
           </View>
         </View>

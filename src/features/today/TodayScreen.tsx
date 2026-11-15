@@ -3,10 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
-import { Banner } from '@/components/ui/Banner';
+import { Banner, type BannerTone } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
 import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
+import { OfflineBanner } from '@/features/offline/OfflineBanner';
+import { SyncAttentionList } from '@/features/offline/SyncAttentionList';
 import { ReminderPromptCard } from '@/features/reminders/ReminderPromptCard';
 import { SupplyLowBanner } from '@/features/supply/SupplyLowBanner';
 import type { DoseView } from '@/data/types';
@@ -40,6 +42,9 @@ type DialogState = { kind: 'confirm' | 'confirmLate' | 'skip'; dose: DoseView } 
 
 const UNEXPECTED_ERROR = 'Something went wrong and nothing was recorded. Please try again.';
 
+/** Kept (on Medify, or on this phone): close the dialog and say so, never offer a retry. */
+const isKeptCode = (code: string) => code === 'RECORDED_NOT_REFRESHED' || code === 'SAVED_ON_PHONE';
+
 export function TodayScreen() {
   const today = useToday();
   const asNeeded = useAsNeeded();
@@ -50,7 +55,10 @@ export function TodayScreen() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   /** A write that succeeded but could not be read back (review round 2). */
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNoticeState] = useState<{ message: string; tone: BannerTone } | null>(null);
+  // Only on this phone is never shown as saved: SAVED_ON_PHONE gets the late tone (it-11).
+  const setNotice = (message: string | null, tone: BannerTone = 'taken') =>
+    setNoticeState(message === null ? null : { message, tone });
   // Blocks a second submit before the busy state has re-rendered (double tap, D6).
   const isSubmitting = useRef(false);
   const isUndoing = useRef(false);
@@ -84,9 +92,9 @@ export function TodayScreen() {
       const result =
         kind === 'skip' ? await today.skip(dose.id) : await today.confirm(dose.id, kind === 'confirmLate');
       if (result.ok) setDialog(null);
-      else if (result.error.code === 'RECORDED_NOT_REFRESHED') {
+      else if (isKeptCode(result.error.code)) {
         setDialog(null);
-        setNotice(result.error.message);
+        setNotice(result.error.message, result.error.code === 'SAVED_ON_PHONE' ? 'late' : 'taken');
       } else setDialogError(result.error.message);
     } catch {
       setDialogError(UNEXPECTED_ERROR);
@@ -152,6 +160,8 @@ export function TodayScreen() {
       <View style={[styles.content, isOverview && isWide && styles.contentWide]}>
         <View style={styles.top}>
           <TodayHeader displayName={day.profile.displayName} date={now} />
+          <OfflineBanner />
+          <SyncAttentionList />
           <AccountStatusBanner />
           <CompanionAlertBanner />
           <SupplyLowBanner />
@@ -165,7 +175,9 @@ export function TodayScreen() {
             />
           )}
         </View>
-        {notice && <Banner key={notice} message={notice} onDismiss={() => setNotice(null)} />}
+        {notice && (
+          <Banner key={notice.message} message={notice.message} tone={notice.tone} onDismiss={() => setNotice(null)} />
+        )}
         {actionError && <ActionError message={actionError} />}
         {day.doses.length === 0 ? (
           <NoDosesToday hasAsNeeded={hasAsNeeded} isAsNeededPending={isAsNeededPending} />

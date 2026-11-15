@@ -40,6 +40,12 @@ export const RPC_MESSAGES = {
       'This dose is no longer logged as taken, but we could not refresh Today yet. It will update in a moment.',
   },
   signedOut: 'You have been signed out. Please sign in again.',
+  /** it-11: the phone's time for a queued action could not be used. */
+  timeOutOfBounds:
+    'This was recorded on your phone too long ago, or the phone’s clock changed, so Medify could not save it. Check this dose on Today.',
+  /** it-11: another device changed the dose after the tap on this phone. */
+  changedElsewhere:
+    'This dose was changed on another device after you tapped on this phone, so the phone’s entry was not saved. Check this dose on Today.',
   unknown: 'Something went wrong on our side. Try again in a moment.',
 } as const;
 
@@ -99,6 +105,10 @@ export function doseErrorFrom(
       return fail('ALREADY_RECORDED', RPC_MESSAGES.useLate);
     case 'MDU01':
       return fail('UNDO_EXPIRED', RPC_MESSAGES.undoExpired);
+    case 'MDT01':
+      return fail('ALREADY_RECORDED', RPC_MESSAGES.timeOutOfBounds);
+    case 'MDT02':
+      return fail('ALREADY_RECORDED', RPC_MESSAGES.changedElsewhere);
     default:
       return fail('NOT_FOUND', RPC_MESSAGES.unknown);
   }

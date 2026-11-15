@@ -17,6 +17,11 @@ export interface AuthState {
   pendingName: string | null;
   /** The status prompt (145/169) is shown once per session; "Not now" leaves the banner. */
   isStatusPromptDismissed: boolean;
+  /**
+   * The account was entered from the copy saved on this phone because Medify could not be
+   * reached (it-11 D8, an offline start). Cleared by the next successful load.
+   */
+  isOffline?: boolean;
 }
 
 export interface AuthContextValue extends AuthState {
@@ -32,6 +37,11 @@ export interface AuthContextValue extends AuthState {
   sessionWarning: string | null;
   finishWelcome(): void;
   signOut(): Promise<void>;
+  /**
+   * Before the sign-out dialog signs out (it-11 D8): tries to send what waits on this phone,
+   * then resolves to how many confirmations still wait (0 on the web and in mock mode).
+   */
+  prepareSignOut(): Promise<number>;
   reactivate(): Promise<Result<AccountProfile, AuthErrorCode>>;
   cancelDeletion(): Promise<Result<AccountProfile, AuthErrorCode>>;
   dismissStatusPrompt(): void;

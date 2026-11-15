@@ -39,7 +39,7 @@ export function DoseCard({ dose, actions }: DoseCardProps) {
     <Animated.View
       layout={motion.layout}
       accessible={false}
-      style={[styles.card, stateStyles[dose.state]]}>
+      style={[styles.card, dose.pendingSync ? styles.pending : stateStyles[dose.state]]}>
       <View style={styles.header}>
         <View style={styles.titleBlock}>
           <AppText variant="heading">{dose.medication.name}</AppText>
@@ -50,7 +50,8 @@ export function DoseCard({ dose, actions }: DoseCardProps) {
         </AppText>
       </View>
       {meal && <Chip label={meal} tone="neutral" isOutlined />}
-      <Animated.View key={dose.state} entering={motion.fadeIn}>
+      {/* Keyed on the sync state too, so the body fades when a waiting dose is saved (it-11). */}
+      <Animated.View key={`${dose.state}-${dose.pendingSync ? 'waiting' : 'saved'}`} entering={motion.fadeIn}>
         <DoseStateBody dose={dose} actions={actions} />
       </Animated.View>
     </Animated.View>
@@ -75,6 +76,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   titleBlock: { flexShrink: 1 },
+  /** Only on this phone: never the green "taken" card (it-11 Step 9). */
+  pending: { backgroundColor: c.lateSoft, borderColor: c.lateBorder, borderWidth: 2 },
 });
 
 const stateStyles = StyleSheet.create({

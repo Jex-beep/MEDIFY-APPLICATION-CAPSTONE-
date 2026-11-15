@@ -40,6 +40,18 @@ describe('noticeFromRow (it-4 D13)', () => {
       NOW,
     );
     expect(late).toMatchObject({ kind: 'doseConfirmedLate', timing: { kind: 'window', window: 'evening' }, confirmedAt: new Date(iso(20, 40)) });
+    expect(late).not.toHaveProperty('receivedOfflineAt');
+  });
+
+  it('keeps when an offline confirmation reached Medify (it-11 D5)', () => {
+    const payload = { ...DOSE_PAYLOAD, confirmed_at: iso(20, 5), received_at: iso(21, 30) };
+    expect(noticeFromRow(row('dose_confirmed_late', { ...payload, recorded_offline: true }), 'f', NOW)).toMatchObject({
+      confirmedAt: new Date(iso(20, 5)),
+      receivedOfflineAt: new Date(iso(21, 30)),
+    });
+    expect(noticeFromRow(row('dose_confirmed_late', { ...payload, recorded_offline: false }), 'f', NOW)).not.toHaveProperty(
+      'receivedOfflineAt',
+    );
   });
 
   it.each([
