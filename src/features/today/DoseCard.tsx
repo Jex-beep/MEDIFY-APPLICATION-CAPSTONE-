@@ -39,7 +39,11 @@ export function DoseCard({ dose, actions }: DoseCardProps) {
     <Animated.View
       layout={motion.layout}
       accessible={false}
-      style={[styles.card, dose.pendingSync ? styles.pending : stateStyles[dose.state]]}>
+      style={[
+        styles.card,
+        dose.pendingSync ? styles.pending : stateStyles[dose.state],
+        actions.highlightedId === dose.id && styles.highlighted,
+      ]}>
       <View style={styles.header}>
         <View style={styles.titleBlock}>
           <AppText variant="heading">{dose.medication.name}</AppText>
@@ -78,6 +82,8 @@ const styles = StyleSheet.create({
   titleBlock: { flexShrink: 1 },
   /** Only on this phone: never the green "taken" card (it-11 Step 9). */
   pending: { backgroundColor: c.lateSoft, borderColor: c.lateBorder, borderWidth: 2 },
+  /** The dose a spoken name opened (184): the green outline while its prompt is open. */
+  highlighted: { borderColor: c.primary, borderWidth: 2, boxShadow: `0px 0px 0px 2px ${c.takenBorder}` },
 });
 
 const stateStyles = StyleSheet.create({

@@ -78,8 +78,10 @@ describe('AccountScreen (164 / 165 / 183)', () => {
     const { endSession } = await renderScreen(ROSA, repo);
     await fireEvent.press(screen.getByRole('button', { name: 'Deactivate' }));
     expect(screen.getByText('Deactivate your account?')).toBeTruthy();
-    expect(screen.getByText(/Sign in again and confirm at any time to reactivate\.$/)).toBeTruthy();
-    expect(screen.queryByText(/one year/)).toBeNull();
+    // The card and the dialog both state the one-year rule (it-12 D9).
+    expect(screen.getByText(ACCOUNT_COPY.deactivateDialogBody)).toBeTruthy();
+    expect(screen.getByText(ACCOUNT_COPY.deactivateBody)).toBeTruthy();
+    expect(screen.getAllByText(/If you stay deactivated for one year/)).toHaveLength(2);
     const confirm = screen.getAllByRole('button', { name: 'Deactivate' }).at(-1)!;
     // A press resolves only when its request is answered: start the first tap, tap again while
     // it waits, then answer, so the sign-out finishes inside this test.

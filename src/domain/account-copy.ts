@@ -2,14 +2,21 @@ import { formatShortDate } from '@/lib/dates';
 import { formatLocalPhone } from '@/lib/phone';
 
 /**
- * My Account copy (it-7 D5; 164, 165, 166, 183). [SIGN-OFF] C44: the "one year" sentence is left
- * out while FR-05a is not built; C45: the number hint no longer claims SMS reminders.
+ * My Account copy (it-7 D5; 164, 165, 166, 183). [SIGN-OFF] C83 / it-12 D9: the "one year"
+ * sentence is back now that FR-05a is built; C45: the number hint no longer claims SMS reminders.
  */
 
 /** FR-05: a deletion request runs this many days (mirrors c_deletion_days in the SQL). */
 export const DELETION_DAYS = 30;
 /** request_my_deletion needs a password sign-in this recent (mirrors c_reauth_window). */
 export const REAUTH_WINDOW_MINUTES = 5;
+
+/**
+ * FR-05a (it-12 D9; mockups 164, 165): an account its holder deactivated is erased after a year.
+ * The server erases it only after an SMS gateway accepted the warning for it.
+ */
+export const DEACTIVATED_PURGE_SENTENCE =
+  'If you stay deactivated for one year, your account and records are permanently deleted. Medify texts you 30 days before that happens.';
 
 export const ACCOUNT_COPY = {
   titleWide: 'Your Account',
@@ -40,10 +47,9 @@ export const ACCOUNT_COPY = {
   serverInvalid: 'Check your name and email address, then save again.',
   deactivateTitle: 'Deactivate your account',
   deactivateBody:
-    'Stops your reminders and your companion\'s alerts. Your records are kept, and you can sign in again and confirm to reactivate.',
+    `Stops your reminders and your companion's alerts. Your records are kept, and you can sign in again and confirm to reactivate. ${DEACTIVATED_PURGE_SENTENCE}`,
   deactivateDialogTitle: 'Deactivate your account?',
-  deactivateDialogBody:
-    "Your reminders and your companion's alerts will stop, and your companions won't see your account. Your records are kept. Sign in again and confirm at any time to reactivate.",
+  deactivateDialogBody: `Your reminders and your companion's alerts will stop, and your companions won't see your account. Your records are kept. Sign in again and confirm at any time to reactivate. ${DEACTIVATED_PURGE_SENTENCE}`,
   deleteTitle: 'Delete your account',
   deleteBody: `Your account and all its records are deleted ${DELETION_DAYS} days after you ask. Sign in and confirm during that time to cancel. Anyone you are paired with is told.`,
   deletePageTitle: 'Delete your account?',

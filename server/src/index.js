@@ -3,11 +3,14 @@ import { createApp } from './app.js'
 import { createAlertDispatcher } from './alertDispatcher.js'
 import { createLowStockDispatcher } from './lowStockDispatcher.js'
 import { createPromptDispatcher } from './promptDispatcher.js'
+import { createPurgeWarner } from './purgeWarner.js'
 import { createScheduler } from './scheduler.js'
 import { createTimingLoader } from './config/timing.js'
 import { readEnv } from './config/env.js'
 import { createRepository } from './db/repository.js'
+import { createRetentionRepository } from './db/retentionRepository.js'
 import { createTransport } from './transport/pushTransport.js'
+import { createSmsGateway } from './transport/smsGateway.js'
 
 /**
  * Composition root. Everything above this file takes its collaborators as
@@ -24,6 +27,8 @@ async function main() {
 
   const repo = createRepository(env)
   const transport = createTransport(env.pushDriver)
+  const sms = createSmsGateway(env.smsDriver, { countsAsSent: env.smsLogCountsAsSent })
+  const retentionRepo = { ...repo, ...createRetentionRepository(env) }
 
   const timingLoader = createTimingLoader(() => repo.readTimingRow(), {
     onError: (error) =>
@@ -37,7 +42,8 @@ async function main() {
     promptDispatcher: createPromptDispatcher({ repo, transport }),
     alertDispatcher: createAlertDispatcher({ repo, transport, timing }),
     lowStockDispatcher: createLowStockDispatcher({ repo, transport, timing }),
-    accountPurger: createAccountPurger({ repo }),
+    accountPurger: createAccountPurger({ repo: retentionRepo }),
+    purgeWarner: createPurgeWarner({ repo: retentionRepo, sms }),
   })
 
   scheduler.start(env.cronExpression)
@@ -45,7 +51,8 @@ async function main() {
   const app = createApp({ scheduler })
   const server = app.listen(env.port, () => {
     console.info(
-      `[medify] scheduler listening on :${env.port}, push driver "${transport.name}"`,
+      `[medify] scheduler listening on :${env.port}, push driver "${transport.name}", ` +
+        `SMS driver "${sms.name}" ${smsModeNote(sms)}`,
     )
   })
 
@@ -56,6 +63,13 @@ async function main() {
   }
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
+}
+
+/** Says at start-up whether a deactivated account can be erased with these settings. */
+function smsModeNote(sms) {
+  if (!sms.delivers) return '(accepts nothing: no deactivated account is erased)'
+  if (sms.name === 'log') return '(LOCAL TESTING ONLY: a logged text counts as sent)'
+  return ''
 }
 
 main().catch((error) => {

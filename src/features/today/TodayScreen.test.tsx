@@ -4,8 +4,10 @@ import type { DoseView } from '@/data/types';
 import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
 import { OFFLINE_COPY } from '@/domain/offline-copy';
 import { REMINDER_COPY } from '@/domain/reminder-copy';
+import { VOICE_COPY } from '@/domain/voice-copy';
 import { at as on, dose, doseId, OTHER_OWNER, OWNER } from '@/domain/reminder-test-helpers';
 import { clearDoseIntent, getDoseIntent, setDoseIntent } from '@/features/reminders/dose-intent';
+import type { Recognizer, RecognizerListeners } from '@/lib/voice/recognizer';
 import { palette } from '@/theme';
 
 import { asNeededDay, at, fakeAsNeeded } from './as-needed/as-needed-fixtures';
@@ -18,6 +20,12 @@ jest.mock('@/features/auth/AccountStatusBanner', () => ({ AccountStatusBanner: (
 jest.mock('@/features/companions/CompanionAlertBanner', () => ({ CompanionAlertBanner: () => null }));
 jest.mock('@/features/supply/SupplyLowBanner', () => ({ SupplyLowBanner: () => null }));
 jest.mock('@/features/reminders/ReminderPromptCard', () => ({ ReminderPromptCard: () => null }));
+
+// Voice (it-12): Expo Go and jsdom have no recognizer, so each voice test brings its own.
+let mockAccountState = 'active';
+jest.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ profile: { state: mockAccountState } }) }));
+let mockRecognizer: Recognizer = { isSupported: false, start: () => undefined, stop: () => undefined };
+jest.mock('@/lib/voice/recognizer', () => ({ createRecognizer: () => mockRecognizer }));
 
 let mockToday: UseTodayResult;
 let mockAsNeeded: UseAsNeededResult;
@@ -173,5 +181,145 @@ describe('TodayScreen when a confirmation is kept (it-11 Step 12)', () => {
     await confirmWith('RECORDED_NOT_REFRESHED', message);
     expect(screen.getByText(message)).toHaveStyle({ color: palette.light.takenStrong });
     expect(screen.queryByRole('button', { name: 'Confirm Metformin taken' })).toBeNull();
+  });
+});
+
+describe('TodayScreen opening a dose by voice (it-12, 184)', () => {
+  const NOW = on(20, 5);
+  let listeners: RecognizerListeners | null = null;
+
+  function dayWith(doses: DoseView[]): UseTodayResult {
+    return {
+      ...emptyDay,
+      day: { date: on(0), profile: { id: OWNER, displayName: 'Rosa' }, doses },
+      now: NOW,
+      confirm: jest.fn(async (_id: string) => ({ ok: true as const, data: doses[0] })),
+      skip: jest.fn(),
+      withdraw: jest.fn(),
+    };
+  }
+
+  /** The first press only shows the privacy line (D12); the second listens. */
+  async function startListening() {
+    const button = () => screen.getByRole('button', { name: VOICE_COPY.startLabel });
+    await fireEvent.press(button());
+    expect(screen.getByText(VOICE_COPY.privacyThenPress)).toBeTruthy();
+    expect(listeners).toBeNull();
+    await fireEvent.press(button());
+    expect(screen.getByText(VOICE_COPY.listening)).toBeTruthy();
+    expect(listeners).not.toBeNull();
+  }
+
+  async function say(...alternatives: string[]) {
+    await startListening();
+    await act(async () => listeners?.onResult(alternatives));
+  }
+
+  beforeEach(() => {
+    listeners = null;
+    mockAccountState = 'active';
+    mockRecognizer = {
+      isSupported: true,
+      start: (next) => {
+        listeners = next;
+      },
+      stop: jest.fn(),
+    };
+    mockAsNeeded = fakeAsNeeded({ day: asNeededDay([]) });
+  });
+  afterEach(() => {
+    mockRecognizer = { isSupported: false, start: () => undefined, stop: () => undefined };
+  });
+
+  it('a heard name opens the 184 prompt; only "Yes, I took it" records', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' }), dose({ n: 2, state: 'due', name: 'Amlodipine', dosage: '5 mg', scheduledAt: on(21) })]);
+    await render(<TodayScreen />);
+    await say('metformin');
+    expect(screen.getByText(/^Did you take Metformin, 500\smg\?$/)).toBeTruthy();
+    expect(screen.getByText(VOICE_COPY.promptNote)).toBeTruthy();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+    expect(mockToday.skip).not.toHaveBeenCalled();
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Yes, I took Metformin' })));
+    expect(mockToday.confirm).toHaveBeenCalledTimes(1);
+    expect(mockToday.confirm).toHaveBeenCalledWith(doseId(1), false);
+  });
+
+  it('Cancel closes the prompt and records nothing', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    await render(<TodayScreen />);
+    await say('metformin');
+    await fireEvent.press(screen.getByRole('button', { name: VOICE_COPY.promptCancel }));
+    expect(screen.queryByText(/^Did you take Metformin/)).toBeNull();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+    expect(mockToday.skip).not.toHaveBeenCalled();
+    expect(mockToday.withdraw).not.toHaveBeenCalled();
+  });
+
+  it('something that is not a medicine shows a notice and opens nothing', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    await render(<TodayScreen />);
+    await say('yes', 'I took it');
+    expect(screen.getByText(VOICE_COPY.notHeard)).toBeTruthy();
+    expect(screen.queryByText(/^Did you take/)).toBeNull();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+  });
+
+  it('a medicine with no dose open shows why, and opens nothing', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'notYetOpen' })]);
+    await render(<TodayScreen />);
+    await say('metformin');
+    expect(screen.getByText(VOICE_COPY.nothingOpen('Metformin'))).toBeTruthy();
+    expect(screen.queryByText(/^Did you take/)).toBeNull();
+  });
+
+  it('a listening error becomes its notice', async () => {
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    await render(<TodayScreen />);
+    await startListening();
+    await act(async () => listeners?.onError('blocked'));
+    expect(screen.getByText(VOICE_COPY.micBlocked)).toBeTruthy();
+  });
+
+  it('a dialog opened by a tap stops listening, and a late spoken name cannot replace it', async () => {
+    const amlodipine = dose({ n: 2, state: 'due', name: 'Amlodipine', dosage: '5 mg', scheduledAt: on(20) });
+    mockToday = dayWith([dose({ n: 1, state: 'due' }), amlodipine]);
+    await render(<TodayScreen />);
+    await startListening();
+    await fireEvent.press(screen.getByRole('button', { name: /^I took Amlodipine/ }));
+    expect(mockRecognizer.stop).toHaveBeenCalled();
+    await act(async () => listeners?.onResult(['metformin']));
+    expect(screen.getByRole('button', { name: 'Confirm Amlodipine taken' })).toBeTruthy();
+    expect(screen.queryByText(/^Did you take Metformin/)).toBeNull();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+    expect(mockToday.skip).not.toHaveBeenCalled();
+  });
+
+  it('a spoken name heard while a dialog is open is dropped', async () => {
+    const amlodipine = dose({ n: 2, state: 'due', name: 'Amlodipine', dosage: '5 mg', scheduledAt: on(20) });
+    mockToday = dayWith([dose({ n: 1, state: 'due' }), amlodipine]);
+    await render(<TodayScreen />);
+    await say('amlodipine');
+    expect(screen.getByText(/^Did you take Amlodipine, 5\smg\?$/)).toBeTruthy();
+    // Listening again under the open prompt: what it hears is dropped, not opened.
+    const first = listeners;
+    await fireEvent.press(screen.getByRole('button', { name: VOICE_COPY.startLabel }));
+    expect(listeners).not.toBe(first);
+    await act(async () => listeners?.onResult(['metformin']));
+    expect(screen.getByText(/^Did you take Amlodipine, 5\smg\?$/)).toBeTruthy();
+    expect(mockToday.confirm).not.toHaveBeenCalled();
+  });
+
+  it('no voice bar where the browser cannot listen (Expo Go, Firefox)', async () => {
+    mockRecognizer = { isSupported: false, start: () => undefined, stop: () => undefined };
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    await render(<TodayScreen />);
+    expect(screen.queryByRole('button', { name: VOICE_COPY.startLabel })).toBeNull();
+  });
+
+  it('no voice bar while the account is not active', async () => {
+    mockAccountState = 'deactivated';
+    mockToday = dayWith([dose({ n: 1, state: 'due' })]);
+    await render(<TodayScreen />);
+    expect(screen.queryByRole('button', { name: VOICE_COPY.startLabel })).toBeNull();
   });
 });

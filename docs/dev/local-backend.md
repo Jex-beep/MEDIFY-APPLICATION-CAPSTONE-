@@ -59,6 +59,8 @@ Every demo account uses the password **`medify-demo`**.
 | 0917 000 0007 | Lito Garcia | deletion requested (4 days) | "Cancel account deletion?" prompt; "Deleted on …" in the administrator's list |
 | 0917 000 0008 | Mara Torres | administrator | Accounts and Audit Log only |
 | 0917 000 0009 | Jo Dela Cruz | administrator | Accounts and Audit Log only |
+| 0917 000 0024 | Nena Ramos | deactivated by herself, 20 days short of a year ago | "Reactivate your account?" prompt over Today. Her 30-day warning is due: see "Deactivated for a year" below. |
+| 0917 000 0025 | Oscar Lim | deactivated by himself a year and 40 days ago, warned 35 days ago | The scheduler's first purge run erases him (the seed records his warning as sent); signing in as 0025 then says "Those details do not match an account." |
 
 Rosa's Paracetamol (as needed) was recorded yesterday at 9:10 pm and today at 7:40 am. A seed run before 7:40 am leaves today's out, because an intake is never recorded in the future; re-run the seed later in the day to get it.
 
@@ -212,7 +214,14 @@ The auth service changes the number only after the code is checked. The password
 
 **Asking for the password again.** Deleting the account and changing the password both ask for the password again. The app signs in once more with it on a separate, temporary connection (the password goes only to `/auth/v1/token`, never to `/rest/v1/rpc/*`). The database accepts a deletion request only from a session that a password sign-in created in the last 5 minutes, so an old or code-only session cannot ask for deletion. A deletion request signs the account out on every device.
 
-**The purge.** With the scheduler running (section 5), accounts whose 30 days are over are erased within the hour: the first pass after the scheduler starts runs the purge, then once an hour. Everything the account owns goes with it, and everyone it was paired with gets a notice. Re-run `npm run db:seed` to bring Dante back. **FR-05a (erasing an account that stayed deactivated for a year) is not built**: it needs the SMS warning 30 days before, and there is no SMS channel yet. A deactivated account is never erased.
+**The purge.** With the scheduler running (section 5), accounts whose 30 days are over are erased within the hour: the first pass after the scheduler starts runs the purge, then once an hour. Everything the account owns goes with it, and everyone it was paired with gets a notice. Re-run `npm run db:seed` to bring Dante back.
+
+**Deactivated for a year (iteration 12, FR-05a).** An account its holder deactivated is erased one year after the deactivation, but only after a text warning it 30 days before was accepted by an SMS gateway, and never sooner than 30 days after that text or before the day after the date the text states (in the account's time zone). Accounts an administrator deactivated, and administrators, are never erased by this rule. Signing in and reactivating stops it; deactivating again starts a new year. The deactivate card and dialog in Your account state the rule.
+
+1. **Default settings** (`SMS_DRIVER=log`, `SMS_LOG_COUNTS_AS_SENT=false`). Start the scheduler (section 5). At start-up it says the SMS driver "log" accepts nothing. The first purge pass logs `[purge-warning] 1 warning(s) waiting: no SMS gateway is set up, so no deactivated account will be erased`: Nena (0024) is not warned and never erased. Oscar (0025), whose warning the seed recorded as sent, is erased on that same pass, together with Dante (0006).
+2. **With the local-testing switch.** Stop the scheduler, run `npm run db:seed`, set `SMS_LOG_COUNTS_AS_SENT=true` in `server/.env`, and start it again. The start-up line says the log driver counts a logged text as sent. The first pass logs `[sms:log] would text the number ending 0024: Medify: your account is deactivated. It will be permanently deleted, with all its records, after <date>. …`, with the date 30 days ahead (Manila), then `[purge-warning] sent 1, …`. The next hourly pass sends nothing more. Nena is still there: her purge waits 30 days after the text and the end of the stated day.
+3. **Reactivating.** Sign in as Nena (0917 000 0024, `medify-demo`) and choose "Reactivate account". From then on no purge can happen for her; deactivating again (Your account) starts a new year and needs a new warning.
+4. `npm run db:seed` brings Nena and Oscar back as they were. **Set `SMS_LOG_COUNTS_AS_SENT` back to `false`** when you are done: it is for local testing only, and anywhere real people's accounts live it would erase accounts that were never texted.
 
 **Administrator.** Sign in as Jo Dela Cruz (0917 000 0009) or Mara Torres (0008), password `medify-demo`. The app opens on Accounts; Today and the other tabs are not reachable.
 
@@ -232,6 +241,18 @@ Administrators are granted only by SQL run as `postgres` (the seed, or `insert i
 3. Open the file in a text editor: lines end in CRLF, long lines are folded, there is one `VTIMEZONE` for the account's timezone (`Asia/Manila`), and stopped and as-needed medicines are left out. Fixed times are 15-minute events; a morning/afternoon/evening window spans the window. Doses already over today start tomorrow.
 4. Google Calendar (web): create a calendar such as "Medify test", then Settings → Import and pick that calendar. Importing the same file again updates the events instead of adding copies (stable UIDs). After changing a medicine, remove the old Medify events first: a calendar never deletes an event that is missing from a newer file. Google Calendar for Android does not import `.ics` files from the share sheet; import on the web.
 5. The times are pinned to the account's timezone (`profiles.timezone`, the zone the server schedules in), so a calendar in another zone shows the same moment converted. No calendar permission is asked for anywhere: it is only a file.
+
+### Voice (web) walkthrough (iteration 12)
+
+Saying a medicine's name on Today opens that dose's confirmation prompt (mockup 184). Nothing is recorded until "Yes, I took it" is pressed. It uses the browser's own speech recognition, so it works in **Chrome or Edge on the computer**, opened at `http://localhost:8081` (a secure context is required: a phone browser opened over LAN http, Firefox, and Expo Go show no voice control). The browser may send the sound to its own speech service; Medify gets only the text and keeps none of it.
+
+1. Start the stack and `npx expo start`, press `w`, and sign in as Rosa (0917 000 0001) at a time when one of her doses is due (or re-run `npm run db:seed`).
+2. At the bottom of Today, press "Say a medicine". The first press does not listen: the privacy line appears under the bar, with "Press “Say a medicine” again to start listening." Press it again: the browser asks for the microphone; allow it. The bar shows a green dot, "Listening…" and "Stop", and the privacy line stays (without "press again"). Later presses listen at once.
+3. Say the name of a due medicine, for example "Metformin". Its card gets a green outline, the bar shows the name, and the prompt asks "Did you take Metformin, 500 mg?" with "Metformin — 8:00 pm" (which dose) and "Nothing is recorded until you confirm on screen."
+4. "Cancel" closes it and records nothing. "Yes, I took it" records the dose exactly as a tap does (Undo on the card, supply count, Record).
+5. Say a medicine with no dose open now, or something that is not one of today's medicines, or say nothing for 10 seconds: a notice says what to do, and nothing opens. If the microphone was blocked, the notice says how to allow it.
+
+Mock mode keeps the voice bar in a browser that can listen.
 
 ### Landing page and onboarding (iteration 8)
 
@@ -255,7 +276,13 @@ npm run server:install
 npm run dev --prefix server
 ```
 
-`SUPABASE_URL` is `http://127.0.0.1:54321`; `SUPABASE_SERVICE_ROLE_KEY` is `SERVICE_ROLE_KEY` from `npx supabase@latest status`. Without the scheduler, Today still shows "Not confirmed in time" after grace, with no companion line (nothing was sent, so nothing is claimed).
+`SUPABASE_URL` is `http://127.0.0.1:54321`; `SUPABASE_SERVICE_ROLE_KEY` is `SERVICE_ROLE_KEY` from `npx supabase@latest status`.
+
+Text messages (iteration 12, the FR-05a warning) have two settings in `server/.env`:
+
+- `SMS_DRIVER`: `log` (the default) writes the text to the log with only the last four digits of the number, and reaches no phone, so it **accepts nothing** and no deactivated account is ever erased. `semaphore` is not built yet and fails loudly; nothing is recorded as sent.
+- `SMS_LOG_COUNTS_AS_SENT`: `true` (exactly that word) makes the log driver count a logged text as sent, so the warning-then-purge flow can be followed on demo accounts. **Local testing only**; it is `false` by default and the start-up line says which mode is on.
+ Without the scheduler, Today still shows "Not confirmed in time" after grace, with no companion line (nothing was sent, so nothing is claimed).
 
 ## 6. Tests
 

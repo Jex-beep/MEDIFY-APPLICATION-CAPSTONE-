@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { DoseView } from '@/data/types';
+import { VOICE_COPY } from '@/domain/voice-copy';
 
 import { ConfirmDoseDialog } from './ConfirmDoseDialog';
 
@@ -102,5 +103,38 @@ describe('ConfirmDoseDialog', () => {
   it('says until when undo is shorter than two hours', async () => {
     await renderDialog({ undoUntil: new Date(2026, 8, 16, 8, 15) });
     expect(screen.getByText(/Undo stays on the card until 8:15\sam/)).toBeTruthy();
+  });
+});
+
+describe('ConfirmDoseDialog opened by voice (it-12, 184)', () => {
+  it('asks the 184 question with its note and keeps the body', async () => {
+    await renderDialog({ openedBy: 'voice' });
+    expect(screen.getByText(/^Did you take Glimepiride, 2\smg\?$/)).toBeTruthy();
+    // Which dose, as the first body line, above the note (it-12 review).
+    expect(screen.getByText('Glimepiride — 7:30 am')).toBeTruthy();
+    expect(screen.getByText(VOICE_COPY.promptNote)).toBeTruthy();
+    expect(screen.getByText(/Undo stays on the card for two hours/)).toBeTruthy();
+    const texts: unknown[] = screen.getAllByText(/./).map((node) => node.props.children);
+    const doseIndex = texts.findIndex((text) => typeof text === 'string' && /^Glimepiride — 7:30\sam$/.test(text));
+    expect(doseIndex).toBeGreaterThanOrEqual(0);
+    expect(doseIndex).toBeLessThan(texts.indexOf(VOICE_COPY.promptNote));
+  });
+
+  it('records only through "Yes, I took it"; Cancel only closes', async () => {
+    const { onConfirm, onClose } = await renderDialog({ openedBy: 'voice' });
+    await fireEvent.press(screen.getByRole('button', { name: VOICE_COPY.promptCancel }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Yes, I took Glimepiride' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(VOICE_COPY.promptConfirm)).toBeTruthy();
+  });
+
+  it('keeps the late wording and shows which dose', async () => {
+    await renderDialog({ openedBy: 'voice', isLate: true });
+    expect(screen.getByText(/^Did you take Glimepiride, 2\smg\?$/)).toBeTruthy();
+    expect(screen.getByText('Glimepiride — 7:30 am')).toBeTruthy();
+    expect(screen.getByText(/records the dose as taken late, at 7:20\sam/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Yes, I took Glimepiride, late' })).toBeTruthy();
   });
 });

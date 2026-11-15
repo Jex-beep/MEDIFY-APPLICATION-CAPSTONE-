@@ -5,6 +5,8 @@ export interface DoseActions {
   now: Date;
   isWide: boolean;
   pendingId: string | null;
+  /** The dose a spoken name opened (it-12, 184): its card is outlined while its prompt is open. */
+  highlightedId?: string | null;
   /** Opens the confirm prompt (late variant for not-confirmed doses). */
   onTake(dose: DoseView): void;
   /** Opens the skip prompt. */

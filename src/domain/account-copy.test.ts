@@ -1,5 +1,6 @@
 import {
   ACCOUNT_COPY,
+  DEACTIVATED_PURGE_SENTENCE,
   DELETION_DAYS,
   deletionStatusText,
   formatDueDate,
@@ -29,9 +30,14 @@ describe('account copy (it-7 D5)', () => {
     );
   });
 
-  it('never promises the one-year purge that is not built (C44)', () => {
-    const texts = [ACCOUNT_COPY.deactivateBody, ACCOUNT_COPY.deactivateDialogBody, ACCOUNT_COPY.statusDeactivated];
-    for (const text of texts) expect(text).not.toMatch(/one year/i);
+  it('states the one-year rule on the deactivate card and dialog (it-12 D9)', () => {
+    const sentence =
+      'If you stay deactivated for one year, your account and records are permanently deleted. Medify texts you 30 days before that happens.';
+    expect(DEACTIVATED_PURGE_SENTENCE).toBe(sentence);
+    expect(ACCOUNT_COPY.deactivateBody.endsWith(` ${sentence}`)).toBe(true);
+    expect(ACCOUNT_COPY.deactivateDialogBody.endsWith(` ${sentence}`)).toBe(true);
+    // The reactivation banner is unchanged.
+    expect(ACCOUNT_COPY.statusDeactivated).not.toMatch(/one year/i);
     expect(ACCOUNT_COPY.phoneHint).not.toMatch(/SMS/);
   });
 

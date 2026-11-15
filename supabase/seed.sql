@@ -16,6 +16,10 @@
 --   0917 000 0007  Lito Garcia     deletion requested (4 days)
 --   0917 000 0008  Mara Torres     administrator
 --   0917 000 0009  Jo Dela Cruz    administrator
+--   0917 000 0024  Nena Ramos      deactivated almost a year ago: her 30-day warning is due
+--                                  (FR-05a, iteration 12)
+--   0917 000 0025  Oscar Lim       deactivated over a year ago and warned 35 days ago: the
+--                                  scheduler's first purge run erases him (FR-05a)
 --   Companions: Rosa <-> Miguel, Miguel -> Rosa (request), Rosa -> 0917 000 0011 (request),
 --   Ana -> Miguel, Dante -> Miguel; see the last section. Five administrator actions are in
 --   the audit log (fixed ids, so a re-run adds nothing: the log is append-only).
@@ -27,9 +31,11 @@ delete from auth.users
               'a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004',
               'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000006',
               'a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000008',
-              'a0000000-0000-4000-8000-000000000009')
+              'a0000000-0000-4000-8000-000000000009', 'a0000000-0000-4000-8000-00000000000a',
+              'a0000000-0000-4000-8000-00000000000b')
     or phone in ('639170000001', '639170000002', '639170000003', '639170000004', '639170000005',
-                 '639170000006', '639170000007', '639170000008', '639170000009');
+                 '639170000006', '639170000007', '639170000008', '639170000009', '639170000024',
+                 '639170000025');
 
 -- Phone users, as GoTrue stores them: phone without "+", confirmed, bcrypt
 -- password, and empty-string token columns (NULL makes sign-in fail with 500).
@@ -42,7 +48,9 @@ with demo (id, phone, name) as (values
   ('a0000000-0000-4000-8000-000000000006'::uuid, '639170000006', 'Dante Cruz'),
   ('a0000000-0000-4000-8000-000000000007'::uuid, '639170000007', 'Lito Garcia'),
   ('a0000000-0000-4000-8000-000000000008'::uuid, '639170000008', 'Mara Torres'),
-  ('a0000000-0000-4000-8000-000000000009'::uuid, '639170000009', 'Jo Dela Cruz')
+  ('a0000000-0000-4000-8000-000000000009'::uuid, '639170000009', 'Jo Dela Cruz'),
+  ('a0000000-0000-4000-8000-00000000000a'::uuid, '639170000024', 'Nena Ramos'),
+  ('a0000000-0000-4000-8000-00000000000b'::uuid, '639170000025', 'Oscar Lim')
 )
 insert into auth.users (
   instance_id, id, aud, role, phone, phone_confirmed_at, encrypted_password,
@@ -66,7 +74,8 @@ where u.id in ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-
                'a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004',
                'a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000006',
                'a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000008',
-               'a0000000-0000-4000-8000-000000000009');
+               'a0000000-0000-4000-8000-000000000009', 'a0000000-0000-4000-8000-00000000000a',
+               'a0000000-0000-4000-8000-00000000000b');
 
 update account_status set state = 'deactivated', changed_at = now()
  where account_id = 'a0000000-0000-4000-8000-000000000003';
@@ -85,6 +94,22 @@ update account_status set state = 'deletion_requested', changed_at = now() - int
 update account_status set state = 'deletion_requested', changed_at = now() - interval '26 days',
        deletion_due_at = now() + interval '4 days'
  where account_id = 'a0000000-0000-4000-8000-000000000007';
+
+-- FR-05a (iteration 12). Nena deactivated 20 days short of a year ago, so her warning is due:
+-- the scheduler texts it (or holds it, with no SMS gateway) and nothing is erased.
+update account_status set state = 'deactivated', changed_at = now() - interval '1 year' + interval '20 days',
+       deactivated_at = now() - interval '1 year' + interval '20 days'
+ where account_id = 'a0000000-0000-4000-8000-00000000000a';
+-- Oscar deactivated a year and 40 days ago and was warned 35 days ago, with a last day five
+-- days ago: the scheduler's first purge run erases him.
+update account_status set state = 'deactivated', changed_at = now() - interval '1 year 40 days',
+       deactivated_at = now() - interval '1 year 40 days'
+ where account_id = 'a0000000-0000-4000-8000-00000000000b';
+insert into account_purge_warnings
+  (account_id, deactivated_at, keep_until, purge_not_before, claimed_at, sent_at, gateway_ref)
+select account_id, deactivated_at, current_date - 5, (current_date - 4)::timestamp at time zone 'Asia/Manila',
+       now() - interval '35 days', now() - interval '35 days', 'seed'
+  from account_status where account_id = 'a0000000-0000-4000-8000-00000000000b';
 
 -- Administrators (iteration 7): granted only by SQL like this, never from the app.
 insert into admins (account_id, note)

@@ -17,6 +17,11 @@ export function createFakeRepo({
   claim = null,
   duePurges = [],
   purge = null,
+  dueWarnings = [],
+  claimWarning = null,
+  recordWarning = null,
+  dueDeactivatedPurges = [],
+  purgeDeactivated = null,
 } = {}) {
   const claimedPrompts = new Set()
   const issuedStages = new Set()
@@ -28,6 +33,11 @@ export function createFakeRepo({
   const claimedLowStock = new Set()
   const findPurgeCalls = []
   const purgeCalls = []
+  const findWarningCalls = []
+  const warningClaims = []
+  const warningRecords = []
+  const findDeactivatedPurgeCalls = []
+  const deactivatedPurgeCalls = []
 
   /**
    * Plays claim_low_stock_warning. `claim(medicationId)` may script a result (or throw);
@@ -70,7 +80,10 @@ export function createFakeRepo({
   }
 
   return {
-    calls: { issueCalls, promptDelivery, missed, topUps, claimCalls, findPurgeCalls, purgeCalls },
+    calls: {
+      issueCalls, promptDelivery, missed, topUps, claimCalls, findPurgeCalls, purgeCalls,
+      findWarningCalls, warningClaims, warningRecords, findDeactivatedPurgeCalls, deactivatedPurgeCalls,
+    },
 
     async readTimingRow() {
       return timingRow
@@ -123,6 +136,42 @@ export function createFakeRepo({
     async purgeAccount(id, now) {
       purgeCalls.push({ id, now })
       return purge ? purge(id) : { purged: true, notified: 0 }
+    },
+
+    /** Plays find_due_purge_warnings: the scripted ids. */
+    async findDuePurgeWarnings(now, limit) {
+      findWarningCalls.push({ now, limit })
+      return dueWarnings
+    },
+
+    /** Plays claim_purge_warning. `claimWarning(id)` may script a result (or throw). */
+    async claimPurgeWarning(id, now) {
+      warningClaims.push({ id, now })
+      if (claimWarning) return claimWarning(id)
+      return {
+        claimed: true,
+        phone: '+639170000024',
+        keep_until: '2027-12-15',
+        deactivated_at: '2026-12-05T03:48:49.257116+00:00',
+      }
+    },
+
+    /** Plays record_purge_warning_sent. `recordWarning(id)` may script a result (or throw). */
+    async recordPurgeWarningSent(id, deactivatedAt, reference, now) {
+      warningRecords.push({ id, deactivatedAt, reference, now })
+      return recordWarning ? recordWarning(id) : { recorded: true }
+    },
+
+    /** Plays find_due_deactivated_purges: the scripted ids. */
+    async findDueDeactivatedPurges(now, limit) {
+      findDeactivatedPurgeCalls.push({ now, limit })
+      return dueDeactivatedPurges
+    },
+
+    /** Plays purge_deactivated_account. `purgeDeactivated(id)` may script a result (or throw). */
+    async purgeDeactivatedAccount(id, now) {
+      deactivatedPurgeCalls.push({ id, now })
+      return purgeDeactivated ? purgeDeactivated(id) : { purged: true, notified: 0 }
     },
 
     async markMissed(ids) {

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import type { DoseView } from '@/data/types';
 import { OFFLINE_COPY } from '@/domain/offline-copy';
+import { VOICE_COPY } from '@/domain/voice-copy';
 import { useOfflineStatus } from '@/features/offline/use-offline-status';
 import { formatTime } from '@/lib/format';
 
@@ -21,10 +22,13 @@ type ConfirmDoseDialogProps = {
   errorMessage: string | null;
   onConfirm: () => void;
   onClose: () => void;
+  /** 'voice': opened by a spoken name (it-12, 184): its own question, note and buttons. */
+  openedBy?: 'tap' | 'voice';
 };
 
 /**
  * Second tap of the confirm flow (NFR-02). "Not now" closes and records nothing (D5.1).
+ * Opened by voice (FR-46) it asks "Did you take …?"; only its button records the dose.
  */
 export function ConfirmDoseDialog({
   dose,
@@ -35,10 +39,17 @@ export function ConfirmDoseDialog({
   errorMessage,
   onConfirm,
   onClose,
+  openedBy = 'tap',
 }: ConfirmDoseDialogProps) {
   // Offline on the phone: the confirmation waits on this phone (it-11 Step 12).
   const isOffline = useOfflineStatus().isOffline;
-  const title = `${dose.medication.name} — ${formatTime(dose.scheduledAt)}`;
+  const isVoice = openedBy === 'voice';
+  /** Which dose: a medicine taken twice a day must show which one is being confirmed. */
+  const doseLine = `${dose.medication.name} — ${formatTime(dose.scheduledAt)}`;
+  const title = isVoice ? `Did you take ${dose.medication.name}, ${dose.medication.dosage}?` : doseLine;
+  const confirmLabel = isVoice
+    ? `Yes, I took ${dose.medication.name}${isLate ? ', late' : ''}`
+    : `Confirm ${dose.medication.name} ${isLate ? 'taken late' : 'taken'}`;
   const undoText = undoUntil
     ? `Undo stays on the card until ${formatTime(undoUntil)}.`
     : 'Undo stays on the card for two hours.';
@@ -58,20 +69,30 @@ export function ConfirmDoseDialog({
         <>
           <Button
             variant="secondary"
-            label="Not now"
+            label={isVoice ? VOICE_COPY.promptCancel : 'Not now'}
             onPress={onClose}
             isDisabled={isBusy}
             style={styles.action}
           />
           <Button
-            label="Confirm"
-            accessibilityLabel={`Confirm ${dose.medication.name} ${isLate ? 'taken late' : 'taken'}`}
+            label={isVoice ? VOICE_COPY.promptConfirm : 'Confirm'}
+            accessibilityLabel={confirmLabel}
             onPress={onConfirm}
             style={styles.action}
             isBusy={isBusy}
           />
         </>
       }>
+      {isVoice && (
+        <>
+          <AppText variant="bodyStrong" style={styles.center}>
+            {doseLine}
+          </AppText>
+          <AppText variant="bodyStrong" style={styles.center}>
+            {VOICE_COPY.promptNote}
+          </AppText>
+        </>
+      )}
       <AppText tone="textMuted" style={styles.center}>
         {body}
       </AppText>

@@ -23,6 +23,8 @@ type AsNeededSectionProps = {
   asNeeded: UseAsNeededResult;
   filter: TodayFilter;
   isWide: boolean;
+  /** Called when the record dialog opens (Today stops listening for a spoken name, it-12). */
+  onOpenDialog?: () => void;
 };
 
 const CARD_MIN_WIDTH = 280;
@@ -37,7 +39,7 @@ export function showsAsNeeded(filter: TodayFilter): boolean {
  * "As needed" on Today (mockup 175, it-9 D7): one card per as-needed medicine, the record
  * dialog and Undo. Counters and filters are not changed by it.
  */
-export function AsNeededSection({ asNeeded, filter, isWide }: AsNeededSectionProps) {
+export function AsNeededSection({ asNeeded, filter, isWide, onOpenDialog }: AsNeededSectionProps) {
   const motion = useMotion();
   const [dialogMedicine, setDialogMedicine] = useState<AsNeededMedicine | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export function AsNeededSection({ asNeeded, filter, isWide }: AsNeededSectionPro
   if (day.medicines.length === 0) return null;
 
   const openDialog = (medicine: AsNeededMedicine) => {
+    onOpenDialog?.();
     setActionError(null);
     setDialogMedicine(medicine);
   };

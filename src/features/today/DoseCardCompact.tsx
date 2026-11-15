@@ -91,7 +91,7 @@ export function DoseCardCompact({ dose, actions }: DoseCardCompactProps) {
     <Animated.View
       layout={motion.layout}
       accessible={false}
-      style={[styles.card, dose.state === 'due' && styles.due]}>
+      style={[styles.card, dose.state === 'due' && styles.due, actions.highlightedId === dose.id && styles.highlighted]}>
       <View style={styles.top}>
         <View style={styles.text}>
           <AppText variant="bodyStrong">{dose.medication.name}</AppText>
@@ -122,6 +122,8 @@ const styles = StyleSheet.create({
     backgroundColor: c.surface,
   },
   due: { borderWidth: 2, borderColor: c.primary },
+  /** The dose a spoken name opened (184): the green outline while its prompt is open. */
+  highlighted: { borderWidth: 2, borderColor: c.primary, boxShadow: `0px 0px 0px 2px ${c.takenBorder}` },
   top: {
     flexDirection: 'row',
     flexWrap: 'wrap',

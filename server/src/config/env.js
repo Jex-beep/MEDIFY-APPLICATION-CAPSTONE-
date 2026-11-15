@@ -42,6 +42,10 @@ export function readEnv(raw = process.env) {
       // everything; it simply logs what it would have sent. That is what makes
       // the whole pipeline testable before a Firebase project exists.
       pushDriver: raw.PUSH_DRIVER ?? 'log',
+      // FR-05a. "log" reaches no phone, so by default it accepts no text and no deactivated
+      // account is ever erased. SMS_LOG_COUNTS_AS_SENT=true is for local testing only.
+      smsDriver: raw.SMS_DRIVER ?? 'log',
+      smsLogCountsAsSent: raw.SMS_LOG_COUNTS_AS_SENT === 'true',
       logLevel: raw.LOG_LEVEL ?? 'info',
     },
   }

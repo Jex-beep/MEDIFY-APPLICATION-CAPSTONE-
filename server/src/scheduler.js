@@ -27,6 +27,7 @@ export function createScheduler({
   alertDispatcher,
   lowStockDispatcher,
   accountPurger,
+  purgeWarner,
   logger = console,
   clock = () => new Date(),
 }) {
@@ -53,20 +54,33 @@ export function createScheduler({
     }
   }
 
+  /** The FR-05a warnings. A failure is logged and never stops the purge that follows. */
+  async function warnBeforePurge(now) {
+    if (!purgeWarner) return null
+    try {
+      return await purgeWarner.run(now)
+    } catch (error) {
+      logger.error(`[scheduler] purge warnings failed: ${error.message}`)
+      return { sent: 0, held: 0, skipped: 0, failed: 1 }
+    }
+  }
+
   /**
-   * Erases accounts whose deletion period has passed (FR-05). At most hourly, and the first
-   * pass after start-up runs it. A failure is logged and retried next time, never thrown.
+   * Warns accounts a year deactivated (FR-05a), then erases accounts whose time is up (FR-05,
+   * FR-05a). At most hourly, and the first pass after start-up runs it. A failure is logged
+   * and retried next time, never thrown.
    */
   async function purgeIfDue(now) {
     if (!accountPurger) return null
     if (lastPurgeAt && now.getTime() - lastPurgeAt.getTime() < PURGE_INTERVAL_MS) return null
+    const purgeWarnings = await warnBeforePurge(now)
     try {
-      const result = await accountPurger.run(now)
+      const purges = await accountPurger.run(now)
       lastPurgeAt = now
-      return result
+      return { purges, purgeWarnings }
     } catch (error) {
       logger.error(`[scheduler] account purge failed: ${error.message}`)
-      return { purged: 0, skipped: 0, failed: 1 }
+      return { purges: { purged: 0, skipped: 0, failed: 1 }, purgeWarnings }
     }
   }
 
@@ -111,7 +125,7 @@ export function createScheduler({
       const lowStock = await dispatchLowStock(startedAt)
 
       // Deletions are not time-critical to the minute: after low stock, before the top-up.
-      const purges = await purgeIfDue(startedAt)
+      const retention = await purgeIfDue(startedAt)
 
       // After the time-critical work, so a slow top-up never delays an alert.
       const toppedUp = await topUpIfDue(startedAt)
@@ -124,7 +138,8 @@ export function createScheduler({
         prompts,
         alerts,
         lowStock,
-        purges,
+        purges: retention?.purges ?? null,
+        purgeWarnings: retention?.purgeWarnings ?? null,
         missed,
         toppedUp,
       }

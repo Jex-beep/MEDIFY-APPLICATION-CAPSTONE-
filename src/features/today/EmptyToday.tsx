@@ -3,7 +3,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
 import { palette, radii, spacing } from '@/theme';
+
+/**
+ * No scheduled doses today. With as-needed medicines a short line replaces the "Add a medicine"
+ * card (it-9 D7); while they are still loading, nothing is shown, so the card does not flash.
+ */
+export function NoDosesToday({ hasAsNeeded, isAsNeededPending }: { hasAsNeeded: boolean; isAsNeededPending: boolean }) {
+  if (hasAsNeeded) return <AppText tone="textMuted">{AS_NEEDED_COPY.noScheduled}</AppText>;
+  return isAsNeededPending ? null : <EmptyToday />;
+}
 
 /** No medicines yet (171, right). */
 export function EmptyToday() {

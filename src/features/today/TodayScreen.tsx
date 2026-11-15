@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { AppText } from '@/components/ui/AppText';
 import { Banner, type BannerTone } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
@@ -11,8 +10,9 @@ import { OfflineBanner } from '@/features/offline/OfflineBanner';
 import { SyncAttentionList } from '@/features/offline/SyncAttentionList';
 import { ReminderPromptCard } from '@/features/reminders/ReminderPromptCard';
 import { SupplyLowBanner } from '@/features/supply/SupplyLowBanner';
+import { useVoiceDialog } from '@/features/voice/use-voice-dialog';
+import { VoiceBar } from '@/features/voice/VoiceBar';
 import type { DoseView } from '@/data/types';
-import { AS_NEEDED_COPY } from '@/domain/as-needed-copy';
 import {
   buildTodayView,
   countByBucket,
@@ -29,7 +29,7 @@ import { ConfirmDoseDialog } from './ConfirmDoseDialog';
 import type { DoseActions } from './dose-actions';
 import { DoseList } from './DoseList';
 import { DoseOverview } from './DoseOverview';
-import { EmptyToday } from './EmptyToday';
+import { NoDosesToday } from './EmptyToday';
 import { FilterEmpty } from './FilterEmpty';
 import { SkipDoseDialog } from './SkipDoseDialog';
 import { StatusCounters } from './StatusCounters';
@@ -38,7 +38,8 @@ import { ActionError, TodaySkeleton, TodayError } from './TodayStatus';
 import { useDoseIntentDialog } from './use-dose-intent-dialog';
 import { useToday } from './use-today';
 
-type DialogState = { kind: 'confirm' | 'confirmLate' | 'skip'; dose: DoseView } | null;
+/** openedBy 'voice': opened by a spoken name (it-12, 184); the card is outlined meanwhile. */
+type DialogState = { kind: 'confirm' | 'confirmLate' | 'skip'; dose: DoseView; openedBy?: 'voice' } | null;
 
 const UNEXPECTED_ERROR = 'Something went wrong and nothing was recorded. Please try again.';
 
@@ -64,6 +65,8 @@ export function TodayScreen() {
   const isUndoing = useRef(false);
 
   const openDialog = (next: DialogState) => {
+    // A dialog opened by a tap ends listening, so a late spoken name cannot follow it (it-12).
+    if (next?.openedBy !== 'voice') voice.stop();
     setDialogError(null);
     setActionError(null);
     setDialog(next);
@@ -72,17 +75,16 @@ export function TodayScreen() {
     if (!isSubmitting.current) setDialog(null);
   };
 
-  // A tapped reminder opens that dose's ordinary dialog; it never records (it-10 D9).
-  useDoseIntentDialog(today.day, today.now, {
-    onOpen: (kind, dose) => {
-      // A confirm or skip is in flight: its dialog and its answer must not move to another dose.
-      if (isSubmitting.current) return;
-      setFilter(kind === 'confirm' ? 'toTake' : 'notConfirmed');
-      openDialog({ kind, dose });
-    },
-    onNotice: setNotice,
-    onReload: today.retry,
-  });
+  // A tapped reminder or a spoken name opens that dose's ordinary dialog; neither records
+  // (it-10 D9, it-12 D11). A confirm or skip in flight keeps its dialog and its answer, and a
+  // spoken name never replaces an open dialog or changes the filter under it: it is dropped.
+  const openFor = (openedBy?: 'voice') => (kind: 'confirm' | 'confirmLate', dose: DoseView) => {
+    if (isSubmitting.current || (openedBy === 'voice' && dialog !== null)) return;
+    setFilter(kind === 'confirm' ? 'toTake' : 'notConfirmed');
+    openDialog({ kind, dose, openedBy });
+  };
+  useDoseIntentDialog(today.day, today.now, { onOpen: openFor(), onNotice: setNotice, onReload: today.retry });
+  const voice = useVoiceDialog(today.day, today.now, { onOpen: openFor('voice'), onNotice: setNotice });
 
   const submit = async () => {
     if (!dialog || isSubmitting.current) return;
@@ -140,10 +142,12 @@ export function TodayScreen() {
   }
 
   const { day, now } = today;
+  const voiceDose = dialog?.openedBy === 'voice' ? dialog.dose : null;
   const actions: DoseActions = {
     now,
     isWide,
     pendingId: today.pendingId,
+    highlightedId: voiceDose?.id ?? null,
     onTake: (dose) =>
       openDialog({ kind: dose.state === 'notConfirmed' ? 'confirmLate' : 'confirm', dose }),
     onSkip: (dose) => openDialog({ kind: 'skip', dose }),
@@ -156,80 +160,83 @@ export function TodayScreen() {
   const isAsNeededPending = asNeeded.status === 'loading' && !asNeeded.day;
 
   return (
-    <Screen>
-      <View style={[styles.content, isOverview && isWide && styles.contentWide]}>
-        <View style={styles.top}>
-          <TodayHeader displayName={day.profile.displayName} date={now} />
-          <OfflineBanner />
-          <SyncAttentionList />
-          <AccountStatusBanner />
-          <CompanionAlertBanner />
-          <SupplyLowBanner />
-          <ReminderPromptCard hasDoses={day.doses.length > 0} />
-          {day.doses.length > 0 && (
-            <StatusCounters
-              counts={countByBucket(day.doses)}
-              filter={filter}
-              isWide={isWide}
-              onChange={setFilter}
-            />
+    <View style={styles.page}>
+      <Screen>
+        <View style={[styles.content, isOverview && isWide && styles.contentWide]}>
+          <View style={styles.top}>
+            <TodayHeader displayName={day.profile.displayName} date={now} />
+            <OfflineBanner />
+            <SyncAttentionList />
+            <AccountStatusBanner />
+            <CompanionAlertBanner />
+            <SupplyLowBanner />
+            <ReminderPromptCard hasDoses={day.doses.length > 0} />
+            {day.doses.length > 0 && (
+              <StatusCounters
+                counts={countByBucket(day.doses)}
+                filter={filter}
+                isWide={isWide}
+                onChange={setFilter}
+              />
+            )}
+          </View>
+          {notice && (
+            <Banner key={notice.message} message={notice.message} tone={notice.tone} onDismiss={() => setNotice(null)} />
           )}
+          {actionError && <ActionError message={actionError} />}
+          {day.doses.length === 0 ? (
+            <NoDosesToday hasAsNeeded={hasAsNeeded} isAsNeededPending={isAsNeededPending} />
+          ) : (
+            <Animated.View key={filter} entering={motion.fadeIn}>
+              {view.periods.length === 0 && <FilterEmpty filter={filter} />}
+              {view.periods.length > 0 && isOverview && (
+                <DoseOverview periods={view.periods} actions={actions} />
+              )}
+              {view.periods.length > 0 && !isOverview && (
+                <DoseList periods={view.periods} filter={filter} actions={actions} />
+              )}
+            </Animated.View>
+          )}
+          <AsNeededSection asNeeded={asNeeded} filter={filter} isWide={isWide} onOpenDialog={voice.stop} />
         </View>
-        {notice && (
-          <Banner key={notice.message} message={notice.message} tone={notice.tone} onDismiss={() => setNotice(null)} />
-        )}
-        {actionError && <ActionError message={actionError} />}
-        {day.doses.length === 0 ? (
-          <NoDosesToday hasAsNeeded={hasAsNeeded} isAsNeededPending={isAsNeededPending} />
-        ) : (
-          <Animated.View key={filter} entering={motion.fadeIn}>
-            {view.periods.length === 0 && <FilterEmpty filter={filter} />}
-            {view.periods.length > 0 && isOverview && (
-              <DoseOverview periods={view.periods} actions={actions} />
-            )}
-            {view.periods.length > 0 && !isOverview && (
-              <DoseList periods={view.periods} filter={filter} actions={actions} />
-            )}
-          </Animated.View>
-        )}
-        <AsNeededSection asNeeded={asNeeded} filter={filter} isWide={isWide} />
-      </View>
 
-      {dialog && dialog.kind !== 'skip' && (
-        <ConfirmDoseDialog
-          dose={dialog.dose}
-          isLate={dialog.kind === 'confirmLate'}
-          now={now}
-          undoUntil={predictedUndoUntil(day.doses, dialog.dose, now)}
-          isBusy={isBusy}
-          errorMessage={dialogError}
-          onConfirm={submit}
-          onClose={closeDialog}
+        {dialog && dialog.kind !== 'skip' && (
+          <ConfirmDoseDialog
+            dose={dialog.dose}
+            isLate={dialog.kind === 'confirmLate'}
+            now={now}
+            undoUntil={predictedUndoUntil(day.doses, dialog.dose, now)}
+            isBusy={isBusy}
+            errorMessage={dialogError}
+            onConfirm={submit}
+            onClose={closeDialog}
+            openedBy={dialog.openedBy}
+          />
+        )}
+        {dialog && dialog.kind === 'skip' && (
+          <SkipDoseDialog
+            dose={dialog.dose}
+            isBusy={isBusy}
+            errorMessage={dialogError}
+            onSkip={submit}
+            onClose={closeDialog}
+          />
+        )}
+      </Screen>
+      {voice.isAvailable && (
+        <VoiceBar
+          state={voice.state}
+          heardName={voiceDose?.medication.name ?? null}
+          onStart={voice.start}
+          onStop={voice.stop}
         />
       )}
-      {dialog && dialog.kind === 'skip' && (
-        <SkipDoseDialog
-          dose={dialog.dose}
-          isBusy={isBusy}
-          errorMessage={dialogError}
-          onSkip={submit}
-          onClose={closeDialog}
-        />
-      )}
-    </Screen>
+    </View>
   );
 }
 
-/**
- * No scheduled doses today. With as-needed medicines a short line replaces the "Add a medicine"
- * card (it-9 D7); while they are still loading, nothing is shown, so the card does not flash.
- */
-function NoDosesToday({ hasAsNeeded, isAsNeededPending }: { hasAsNeeded: boolean; isAsNeededPending: boolean }) {
-  if (hasAsNeeded) return <AppText tone="textMuted">{AS_NEEDED_COPY.noScheduled}</AppText>;
-  return isAsNeededPending ? null : <EmptyToday />;
-}
-
 const styles = StyleSheet.create({
+  page: { flex: 1 },
   single: { width: '100%', maxWidth: layout.singleColumn, alignSelf: 'center' },
   content: {
     width: '100%',
