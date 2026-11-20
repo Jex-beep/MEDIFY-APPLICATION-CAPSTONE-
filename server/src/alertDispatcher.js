@@ -11,7 +11,15 @@ import { alertStageDue, isUnverified } from './graceEvaluator.js'
  * never touches the alert record: "sent" means the in-app notice exists (C15).
  */
 
-const SKIP_REASONS = new Set(['already_sent', 'resolved', 'not_due', 'before_pairing', 'different_companion'])
+// 'stopped': the medicine was stopped, so the database refuses the escalation (it-15 D1).
+const SKIP_REASONS = new Set([
+  'already_sent',
+  'resolved',
+  'not_due',
+  'before_pairing',
+  'different_companion',
+  'stopped',
+])
 const NO_COMPANION_REASONS = new Set(['no_companion', 'owner_inactive'])
 
 function emptySummary() {

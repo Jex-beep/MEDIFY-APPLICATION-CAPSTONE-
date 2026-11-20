@@ -153,3 +153,29 @@ describe('MockRecordRepository (companion scope)', () => {
     await expect(repo.context({ kind: 'companion', pairingId: '' })).rejects.toMatchObject({ kind: 'accessLost' });
   });
 });
+
+describe('MockRecordRepository missed report (it-14)', () => {
+  it("reports last week's not-confirmed doses and marks the week read", async () => {
+    const { repo, clock } = setup();
+    clock.set(at(10));
+    const missed = await repo.history(SELF, { from: '2026-09-07', to: '2026-09-13', outcome: 'notConfirmed', sort: 'dateAsc', offset: 0, limit: 100 });
+    expect(missed.total).toBeGreaterThan(0);
+    const report = await repo.missedReport();
+    expect(report).toEqual({
+      weekStart: '2026-09-07',
+      weekEnd: '2026-09-13',
+      compiledCount: missed.total,
+      missedCount: missed.total,
+      readAt: null,
+    });
+    await repo.markMissedReportRead('2026-09-07');
+    expect((await repo.missedReport())?.readAt).toEqual(at(10));
+    await expect(repo.markMissedReportRead('2026-09-08')).rejects.toMatchObject({ kind: 'invalid' });
+  });
+
+  it('has no report with no history', async () => {
+    const { repo } = setup('empty');
+    expect(await repo.missedReport()).toBeNull();
+  });
+});
+

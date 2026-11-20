@@ -9,6 +9,7 @@ import type {
   TrendBucket,
   TrendSeries,
 } from '../record-types';
+import type { MissedReport } from '../missed-report-types';
 import type { RecordRepository } from '../repository';
 import type { DayKey } from '../types';
 
@@ -18,12 +19,19 @@ import {
   assertPairing,
   assertRange,
   assertTrend,
+  assertWeekStart,
   checkHistoryQuery,
   RECORD_MESSAGES,
   recordReadError,
 } from './record-errors';
 import type { RecordGateway, RecordHistoryArgs } from './record-gateway';
-import { contextFromRow, historyPageFromRow, summaryFromRow, trendFromRow } from './record-row-mapper';
+import {
+  contextFromRow,
+  historyPageFromRow,
+  missedReportFromRow,
+  summaryFromRow,
+  trendFromRow,
+} from './record-row-mapper';
 import { ReadError } from './read-error';
 
 const SORTS: Readonly<Record<HistorySort, RecordHistoryArgs['p_sort']>> = {
@@ -96,6 +104,20 @@ export class SupabaseRecordRepository implements RecordRepository {
   async trend(from: DayKey, to: DayKey, bucket: TrendBucket): Promise<TrendSeries[]> {
     assertTrend(from, to, bucket);
     return this.read(await this.gateway.trend(from, to, bucket), trendFromRow);
+  }
+
+  /** The caller's own report only (it-14 D4); a malformed answer reads as no report. */
+  async missedReport(): Promise<MissedReport | null> {
+    const result = await this.gateway.missedReport();
+    if (isGatewayError(result)) throw recordReadError(result.error);
+    return missedReportFromRow(result.data);
+  }
+
+  /** Another person's week, or a week with no report, is { marked: false } on the server: no error. */
+  async markMissedReportRead(weekStart: DayKey): Promise<void> {
+    assertWeekStart(weekStart);
+    const result = await this.gateway.markMissedReportRead(weekStart);
+    if (isGatewayError(result)) throw recordReadError(result.error);
   }
 
   subscribe(listener: () => void): () => void {

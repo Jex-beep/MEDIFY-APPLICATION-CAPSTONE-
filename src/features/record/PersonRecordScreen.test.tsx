@@ -7,7 +7,7 @@ import { accessLostMessage } from '@/data/supabase/record-errors';
 import { CONTEXT, historyRow } from '@/domain/test-helpers';
 
 import { PersonRecordScreen } from './PersonRecordScreen';
-import { fakeRecordRepo } from './test-repo';
+import { fakeRecordRepo, MISSED_REPORT } from './test-repo';
 
 jest.mock('expo-router', () => jest.requireActual('./test-repo').routerMock());
 
@@ -18,6 +18,7 @@ describe('PersonRecordScreen (FR-25, view only)', () => {
   it("shows Rosa's summary and history, and nothing that exports or changes anything", async () => {
     const repo = fakeRecordRepo({
       history: jest.fn(async () => ({ total: 1, rows: [historyRow({ day: '2026-09-19', outcome: 'onTime' })] })),
+      missedReport: jest.fn(async () => MISSED_REPORT),
     });
     await render(<PersonRecordScreen pairingId={PAIRING} repository={repo} />);
     expect(await screen.findByText("Rosa's dose record")).toBeTruthy();
@@ -31,6 +32,9 @@ describe('PersonRecordScreen (FR-25, view only)', () => {
     expect(repo.summary).toHaveBeenCalledWith(SCOPE, '2026-09-21', '2026-09-27');
     expect(repo.history).toHaveBeenCalledWith(SCOPE, expect.any(Object));
     expect(repo.trend).not.toHaveBeenCalled();
+    // The weekly report is the primary user's only (it-14 C95): never read or shown here.
+    expect(repo.missedReport).not.toHaveBeenCalled();
+    expect(screen.queryByText('Your weekly missed-dose report is ready')).toBeNull();
     expect(screen.getByRole('link', { name: "Back to Rosa's medicines" })).toBeTruthy();
   });
 

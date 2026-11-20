@@ -1,0 +1,31 @@
+# The web client (manuscript pp. 100-102): the Expo web export, served as static files.
+# Build from the repository root: docker build -f Dockerfile.web \
+#   --build-arg EXPO_PUBLIC_SUPABASE_URL=... --build-arg EXPO_PUBLIC_SUPABASE_ANON_KEY=... .
+# Both values are bundled into the page and public by design (row-level security protects the
+# data). Never pass the service-role key here.
+
+FROM node:24-alpine AS build
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+ARG EXPO_PUBLIC_SUPABASE_URL
+ARG EXPO_PUBLIC_SUPABASE_ANON_KEY
+ARG EXPO_PUBLIC_DATA_SOURCE=supabase
+ENV EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL \
+    EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY \
+    EXPO_PUBLIC_DATA_SOURCE=$EXPO_PUBLIC_DATA_SOURCE \
+    NODE_ENV=production
+
+RUN test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" \
+  || (echo "EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY are required" >&2 && exit 1)
+RUN npx expo export -p web --output-dir dist
+
+# Caddy serves the files, the same server as the reverse proxy in deploy/compose.yaml.
+FROM caddy:2-alpine
+COPY deploy/web.Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
+EXPOSE 80

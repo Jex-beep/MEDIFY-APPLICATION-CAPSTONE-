@@ -1,0 +1,55 @@
+# The hosted deployment (manuscript pp. 100-102): the web client and the scheduled server
+# component in separate containers behind a reverse proxy. The database is the managed
+# Supabase project (p. 101), so there is no database container.
+#
+# Run from the repository root:  docker compose -f deploy/compose.yaml up -d --build
+# Needs: server/.env (copied from server/.env.example), and EXPO_PUBLIC_SUPABASE_URL and
+# EXPO_PUBLIC_SUPABASE_ANON_KEY in the shell or in deploy/.env (public values only).
+# Guide: docs/dev/deploy.md
+
+name: medify
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile.web
+      args:
+        EXPO_PUBLIC_SUPABASE_URL: ${EXPO_PUBLIC_SUPABASE_URL:?set EXPO_PUBLIC_SUPABASE_URL (the project URL)}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${EXPO_PUBLIC_SUPABASE_ANON_KEY:?set EXPO_PUBLIC_SUPABASE_ANON_KEY (the public anon key)}
+    image: medify-web
+    restart: unless-stopped
+    expose:
+      - "80"
+
+  server:
+    build:
+      context: ../server
+    image: medify-server
+    restart: unless-stopped
+    # Secrets stay in the file, never inlined here.
+    env_file:
+      - ${SERVER_ENV_FILE:-../server/.env}
+    expose:
+      - "8787"
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:-medify-app.online}
+      API_DOMAIN: ${API_DOMAIN:-api.medify-app.online}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - server
+
+volumes:
+  caddy_data:
+  caddy_config:

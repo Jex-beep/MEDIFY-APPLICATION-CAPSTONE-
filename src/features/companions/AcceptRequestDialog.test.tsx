@@ -32,7 +32,12 @@ describe('AcceptRequestDialog (FR-23)', () => {
     const sample = noticeText(sampleAlert('Elena'));
     expect(screen.getByText(new RegExp(`${literal(sample.title)}\\.\\s${literal(sample.body ?? '')}`))).toBeTruthy();
     expect(screen.getByText(/You can't change anything or record doses for Elena/)).toBeTruthy();
-    expect(screen.getByText(/alerts arrive inside Medify/)).toBeTruthy();
+    expect(screen.getByText(/including doses from before you were paired/)).toBeTruthy();
+    // G1 (p. 42): the companion is told texts stay in the inbox as plain text.
+    expect(screen.getByText(/also sent as a text message to your mobile number/)).toBeTruthy();
+    expect(screen.getByText(/stays in your phone's inbox as plain text/)).toBeTruthy();
+    expect(screen.getByText(/If an alert says Medify couldn't verify a dose/)).toBeTruthy();
+    expect(screen.queryByText(/later version/)).toBeNull();
   });
 
   it('calls respond(id, true) once on Accept, and only closes on Not now', async () => {

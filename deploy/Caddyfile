@@ -1,0 +1,25 @@
+# Reverse proxy (manuscript p. 102): the only container with published ports (80 and 443).
+# Caddy obtains and renews the TLS certificates for both names (NFR-19) once DNS points here.
+# Domains come from WEB_DOMAIN and API_DOMAIN (see compose.yaml), with these defaults.
+
+{$WEB_DOMAIN:medify-app.online} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy web:80
+}
+
+# The scheduled server component. /internal/run-sweep is refused by the server itself unless
+# SWEEP_TRIGGER_TOKEN is set and sent; leave the token unset in production to disable it.
+{$API_DOMAIN:api.medify-app.online} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy server:8787
+}

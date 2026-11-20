@@ -2,10 +2,11 @@ import {
   contextFromRow,
   historyPageFromRow,
   historyRowFrom,
+  missedReportFromRow,
   summaryFromRow,
   trendFromRow,
 } from './record-row-mapper';
-import { MED_ID, recordContextRow, recordHistoryRow, recordSummaryRow } from './test-helpers';
+import { MED_ID, missedReportRow, recordContextRow, recordHistoryRow, recordSummaryRow } from './test-helpers';
 
 describe('record row mappers (never trusted)', () => {
   it('maps a valid context, summary, history page and trend', () => {
@@ -93,5 +94,46 @@ describe('record row mappers (never trusted)', () => {
     expect(trendFromRow([{ medication_id: MED_ID, name: 'M', points: [{ start: 'x' }] }])).toBeNull();
     expect(trendFromRow({})).toBeNull();
     expect(trendFromRow([3])).toBeNull();
+  });
+});
+
+describe('missedReportFromRow (it-14 D4, never trusted)', () => {
+  it('maps a report, unread or read', () => {
+    expect(missedReportFromRow(missedReportRow())).toEqual({
+      weekStart: '2026-09-14',
+      weekEnd: '2026-09-20',
+      compiledCount: 3,
+      missedCount: 3,
+      readAt: null,
+    });
+    const read = missedReportFromRow(missedReportRow({ read_at: '2026-09-21T01:05:00.123+00:00', missed_count: 2 }));
+    expect(read?.readAt?.toISOString()).toBe('2026-09-21T01:05:00.123Z');
+    expect(read?.missedCount).toBe(2);
+    expect(missedReportFromRow(missedReportRow({ read_at: undefined }))?.readAt).toBeNull();
+  });
+
+  it('no report is null', () => {
+    expect(missedReportFromRow(null)).toBeNull();
+    expect(missedReportFromRow(undefined)).toBeNull();
+  });
+
+  it.each([
+    ['a missing week', { week_start: undefined }],
+    ['a bad week start', { week_start: '14 Sep' }],
+    ['a week that is not a Monday', { week_start: '2026-09-15', week_end: '2026-09-21' }],
+    ['a week end that is not the Sunday', { week_end: '2026-09-21' }],
+    ['a bad week end', { week_end: 3 }],
+    ['a negative count', { missed_count: -1 }],
+    ['a fractional count', { compiled_count: 1.5 }],
+    ['a count as text', { missed_count: '3' }],
+    ['a bad read time', { read_at: 'yesterday' }],
+    ['a numeric read time', { read_at: 5 }],
+  ])('a report with %s is null, never a crash', (_, over) => {
+    expect(missedReportFromRow(missedReportRow(over))).toBeNull();
+  });
+
+  it('anything that is not a row is null', () => {
+    expect(missedReportFromRow([missedReportRow()])).toBeNull();
+    expect(missedReportFromRow('report')).toBeNull();
   });
 });

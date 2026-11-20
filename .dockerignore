@@ -1,0 +1,21 @@
+# Context for Dockerfile.web. The web export needs the app source, assets and config only.
+# Every dot-file and dot-directory stays out (version control, editor and local tool folders,
+# caches, and local .env files that hold local keys); the image takes its public values from
+# build arguments only.
+.*
+**/.*
+node_modules
+dist
+web-build
+coverage
+docs
+server
+supabase
+tests
+android
+ios
+example
+*.md
+**/*.test.ts
+**/*.test.tsx
+Dockerfile.web

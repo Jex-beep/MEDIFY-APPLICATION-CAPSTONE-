@@ -1,12 +1,16 @@
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import type { Pairing } from '@/data/companion-types';
 import { acceptCopy } from '@/domain/companion-copy';
+import { spacing } from '@/theme';
 
 import { DialogError } from './PairingActionDialog';
+
+/** The text scrolls past this share of the window, so Accept stays on a small screen (360 x 640). */
+const MAX_TEXT_SHARE = 0.5;
 
 type AcceptRequestDialogProps = {
   pairing: Pairing;
@@ -20,6 +24,7 @@ type AcceptRequestDialogProps = {
 export function AcceptRequestDialog({ pairing, isBusy, errorMessage, respond, onClose }: AcceptRequestDialogProps) {
   const name = pairing.counterpartName ?? 'this person';
   const copy = acceptCopy(name);
+  const { height } = useWindowDimensions();
   return (
     <Dialog
       isVisible
@@ -37,11 +42,13 @@ export function AcceptRequestDialog({ pairing, isBusy, errorMessage, respond, on
           />
         </>
       }>
-      {copy.paragraphs.map((text) => (
-        <AppText key={text} tone="textMuted">
-          {text}
-        </AppText>
-      ))}
+      <ScrollView style={[styles.scroll, { maxHeight: height * MAX_TEXT_SHARE }]} contentContainerStyle={styles.text}>
+        {copy.paragraphs.map((text) => (
+          <AppText key={text} tone="textMuted">
+            {text}
+          </AppText>
+        ))}
+      </ScrollView>
       {errorMessage && <DialogError message={errorMessage} />}
     </Dialog>
   );
@@ -49,4 +56,6 @@ export function AcceptRequestDialog({ pairing, isBusy, errorMessage, respond, on
 
 const styles = StyleSheet.create({
   action: { flexGrow: 1 },
+  scroll: { alignSelf: 'stretch' },
+  text: { gap: spacing.md },
 });

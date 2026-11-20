@@ -14,6 +14,7 @@ import { TodayError, TodaySkeleton } from '@/features/today/TodayStatus';
 import { useLayout } from '@/hooks/use-layout';
 import { elevation, layout, palette, radii, spacing } from '@/theme';
 
+import { MissedReportCard } from './MissedReportCard';
 import { RecordLinks } from './RecordLinks';
 import { RecordSummaryBody } from './RecordSummaryBody';
 import { SaveRecordCard } from './SaveRecordCard';
@@ -99,6 +100,7 @@ export function RecordScreen({ repository = repositories.record }: { repository?
         <AppText variant="display" accessibilityRole="header">
           Your record
         </AppText>
+        <MissedReportCard repository={repository} />
         <SegmentedControl label="Period" options={PERIOD_OPTIONS} value={mode} onChange={setMode} />
         {body()}
       </View>

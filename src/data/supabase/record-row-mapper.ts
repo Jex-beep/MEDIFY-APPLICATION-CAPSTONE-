@@ -11,9 +11,10 @@ import type {
   TrendPoint,
   TrendSeries,
 } from '../record-types';
-import { isValidDayKey } from '@/lib/dates';
+import type { MissedReport } from '../missed-report-types';
+import { addDays, fromDayKey, isValidDayKey, toDayKey } from '@/lib/dates';
 
-import { bool, isRow, oneOf, PERIODS, str, type Row } from './row-guards';
+import { bool, isRow, nullableDate, oneOf, PERIODS, str, type Row } from './row-guards';
 
 /**
  * Record rows from the server, never trusted (it-6 D5). Each mapper returns null when anything
@@ -165,4 +166,26 @@ function series(value: unknown): TrendSeries | null {
 
 export function trendFromRow(value: unknown): TrendSeries[] | null {
   return all(value, series);
+}
+
+const WEEK_DAYS = 6;
+const MONDAY = 1;
+
+/**
+ * my_missed_report() (it-14 D4). Null when there is no report, and also when anything is off:
+ * the card is a reminder, so a bad answer shows nothing rather than failing Record.
+ */
+export function missedReportFromRow(value: unknown): MissedReport | null {
+  if (!isRow(value)) return null;
+  const weekStart = day(value, 'week_start');
+  const weekEnd = day(value, 'week_end');
+  const compiledCount = count(value.compiled_count);
+  const missedCount = count(value.missed_count);
+  const readAt = nullableDate(value, 'read_at');
+  if (!weekStart || !weekEnd || compiledCount === undefined || missedCount === undefined || readAt === undefined) {
+    return null;
+  }
+  const monday = fromDayKey(weekStart);
+  if (monday.getDay() !== MONDAY || toDayKey(addDays(monday, WEEK_DAYS)) !== weekEnd) return null;
+  return { weekStart, weekEnd, compiledCount, missedCount, readAt };
 }

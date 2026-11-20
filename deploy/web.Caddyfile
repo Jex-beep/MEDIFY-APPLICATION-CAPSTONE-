@@ -1,0 +1,9 @@
+# Inside the web container: static files from the Expo web export, every unknown path
+# answered with index.html so Expo Router handles it in the browser (app.json web.output "single").
+# TLS is ended by the proxy container, so this listens on plain port 80 on the internal network.
+:80 {
+	root * /srv
+	encode zstd gzip
+	try_files {path} /index.html
+	file_server
+}

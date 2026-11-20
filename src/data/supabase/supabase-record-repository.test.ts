@@ -6,6 +6,7 @@ import {
   fakeHub,
   fakeRecordGateway,
   MED_ID,
+  missedReportRow,
   networkError,
   ok,
   PAIRING_ID,
@@ -110,3 +111,48 @@ describe('SupabaseRecordRepository', () => {
     expect(hub.listen).toHaveBeenCalledWith(listener);
   });
 });
+
+describe('SupabaseRecordRepository missed report (it-14)', () => {
+  it("reads the caller's own report, or none", async () => {
+    const { repo, gateway } = setup();
+    expect(await repo.missedReport()).toEqual({
+      weekStart: '2026-09-14',
+      weekEnd: '2026-09-20',
+      compiledCount: 3,
+      missedCount: 3,
+      readAt: null,
+    });
+    expect(gateway.missedReport).toHaveBeenCalledWith();
+    gateway.missedReport.mockResolvedValueOnce(ok(null));
+    expect(await repo.missedReport()).toBeNull();
+  });
+
+  it('reads a malformed report as none', async () => {
+    const { repo } = setup({ missedReport: jest.fn(async () => ok(missedReportRow({ missed_count: 'x' }))) });
+    expect(await repo.missedReport()).toBeNull();
+  });
+
+  it('turns a failed read into a plain error', async () => {
+    const { repo } = setup({ missedReport: jest.fn(async () => networkError) });
+    await expect(repo.missedReport()).rejects.toMatchObject({ kind: 'network' });
+    const signedOut = setup({ missedReport: jest.fn(async () => dbError('42501')) });
+    await expect(signedOut.repo.missedReport()).rejects.toMatchObject({ kind: 'db' });
+  });
+
+  it('marks a week read with the Monday as p_week_start', async () => {
+    const { repo, gateway } = setup();
+    await expect(repo.markMissedReportRead('2026-09-14')).resolves.toBeUndefined();
+    expect(gateway.markMissedReportRead).toHaveBeenCalledWith('2026-09-14');
+    gateway.markMissedReportRead.mockResolvedValueOnce(ok({ marked: false }));
+    await expect(repo.markMissedReportRead('2026-09-07')).resolves.toBeUndefined();
+  });
+
+  it('refuses a week that is not a Monday with no call, and reports a failed mark', async () => {
+    const { repo, gateway } = setup({ markMissedReportRead: jest.fn(async () => networkError) });
+    await expect(repo.markMissedReportRead('2026-09-15')).rejects.toMatchObject({ kind: 'invalid' });
+    await expect(repo.markMissedReportRead('nope')).rejects.toMatchObject({ kind: 'invalid' });
+    expect(gateway.markMissedReportRead).not.toHaveBeenCalled();
+    await expect(repo.markMissedReportRead('2026-09-14')).rejects.toMatchObject({ kind: 'network' });
+  });
+});
+

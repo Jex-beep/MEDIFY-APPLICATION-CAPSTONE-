@@ -8,6 +8,9 @@ export const TOP_UP_INTERVAL_MS = 60 * 60 * 1000
 /** Due account deletions are purged at most this often (it-7 D7, FR-05). */
 export const PURGE_INTERVAL_MS = 60 * 60 * 1000
 
+/** The weekly missed-dose reports are looked for at most this often (it-14 D6, FR-39i). */
+export const REPORT_INTERVAL_MS = 15 * 60 * 1000
+
 /**
  * The single entry point for all time-dependent work (NFR-11, NFR-14).
  *
@@ -29,6 +32,7 @@ export function createScheduler({
   accountPurger,
   purgeWarner,
   smsDispatcher,
+  missedReporter,
   logger = console,
   clock = () => new Date(),
 }) {
@@ -37,6 +41,7 @@ export function createScheduler({
   let lastResult = null
   let lastTopUpAt = null
   let lastPurgeAt = null
+  let lastReportAt = null
 
   /**
    * Keeps every active account's doses materialised to the horizon, so a user
@@ -100,6 +105,24 @@ export function createScheduler({
     }
   }
 
+  /**
+   * Compiles and pushes the weekly missed-dose reports (FR-39i). Not time-critical: at most
+   * every 15 minutes, after the refill warnings. A failure is logged, never thrown, and the
+   * next pass tries again.
+   */
+  async function reportIfDue(now) {
+    if (!missedReporter) return null
+    if (lastReportAt && now.getTime() - lastReportAt.getTime() < REPORT_INTERVAL_MS) return null
+    try {
+      const result = await missedReporter.run(now)
+      lastReportAt = now
+      return result
+    } catch (error) {
+      logger.error(`[scheduler] weekly reports failed: ${error.message}`)
+      return { considered: 0, compiled: 0, failed: 1 }
+    }
+  }
+
   async function dispatchLowStock(now) {
     if (!lowStockDispatcher) return { sent: 0, deferred: 0, failed: 0 }
     try {
@@ -141,6 +164,9 @@ export function createScheduler({
       // and can never abort the pass: a failure here is logged and counted.
       const lowStock = await dispatchLowStock(startedAt)
 
+      // The weekly reports: after the refill warnings, before the purge.
+      const missedReports = await reportIfDue(startedAt)
+
       // Deletions are not time-critical to the minute: after low stock, before the top-up.
       const retention = await purgeIfDue(startedAt)
 
@@ -156,6 +182,7 @@ export function createScheduler({
         alerts,
         sms,
         lowStock,
+        missedReports,
         purges: retention?.purges ?? null,
         purgeWarnings: retention?.purgeWarnings ?? null,
         missed,

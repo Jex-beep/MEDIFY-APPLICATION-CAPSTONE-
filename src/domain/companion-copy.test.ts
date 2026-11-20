@@ -158,6 +158,12 @@ describe('dialog copy (D14)', () => {
     expect(plain(acceptCopy('Elena').paragraphs[0])).toContain(
       "\"Elena hasn't confirmed Metformin. Metformin 500 mg, due 8:00 pm, wasn't confirmed in time. You may want to check in with Elena.\"",
     );
+    expect(acceptCopy('Elena').paragraphs.slice(1)).toEqual([
+      "You'll be able to see Elena's medicines, schedule and dose record, including doses from before you were paired. You can't change anything or record doses for Elena.",
+      "Alerts appear in Medify and are also sent as a text message to your mobile number. A text message stays in your phone's inbox as plain text, so anyone who can read your messages could see it.",
+      "If an alert says Medify couldn't verify a dose, Elena's phone hadn't synced, so the dose may have been taken.",
+    ]);
+    expect(acceptCopy('Elena').paragraphs.join(' ')).not.toMatch(/later version|today's doses/);
     expect(resumedMessage('Miguel')).toBe('Alerts to Miguel are on again.');
     expect(inviteSuccess('0917 *** 0011')).toBe('Request sent to 0917 *** 0011.');
   });

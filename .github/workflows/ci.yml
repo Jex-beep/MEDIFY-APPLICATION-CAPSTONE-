@@ -1,0 +1,66 @@
+# Static analysis and unit tests for the app (mobile and web share one code base), the
+# scheduled server component and the database, on every pull request and on pushes to the
+# main branches (manuscript p. 101). A failing check fails the run.
+# No secrets are used: the server tests mock the database, and the database job runs the
+# local Supabase stack with its public development defaults.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master, main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (typecheck, lint, unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo lint
+      - run: npx jest --ci
+
+  server:
+    name: Server (lint, unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --prefix server
+      - run: npm run lint --prefix server
+      - run: npm test --prefix server
+
+  database:
+    name: Database (migrations and verification suites)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      # The same start as `npm run db:start`: applies every migration and supabase/seed.sql.
+      # The database container is supabase_db_Medify (project_id in supabase/config.toml).
+      - run: supabase start
+      - run: npm run db:verify
+      - if: always()
+        run: supabase stop --no-backup

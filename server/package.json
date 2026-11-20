@@ -5,12 +5,16 @@
   "type": "module",
   "description": "Medify scheduled server component: grace-period evaluation, due-dose prompt dispatch, companion alert dispatch (NFR-11, NFR-14, NFR-29).",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "erase-account": "node scripts/erase-account.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",

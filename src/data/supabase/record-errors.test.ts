@@ -4,6 +4,7 @@ import {
   assertPairing,
   assertRange,
   assertTrend,
+  assertWeekStart,
   checkHistoryQuery,
   RECORD_MESSAGES,
   recordReadError,
@@ -80,5 +81,12 @@ describe('checks before any call', () => {
   it('pairing ids', () => {
     expect(() => assertPairing('0b6c3c2e-4444-4a8e-9a54-6a1f7a0e0004')).not.toThrow();
     expect(thrown(() => assertPairing('not-a-uuid'))).toMatchObject({ kind: 'accessLost', message: accessLostMessage() });
+  });
+
+  it('a report week starts on a valid Monday (it-14)', () => {
+    expect(() => assertWeekStart('2026-09-14')).not.toThrow();
+    for (const bad of ['2026-09-15', '2026-09-20', '2026-02-30', '14-09-2026', '']) {
+      expect(thrown(() => assertWeekStart(bad)).kind).toBe('invalid');
+    }
   });
 });

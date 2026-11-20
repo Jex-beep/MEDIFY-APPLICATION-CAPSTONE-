@@ -262,6 +262,18 @@ export function recordHistoryRow(overrides: Record<string, unknown> = {}): Recor
   };
 }
 
+/** my_missed_report() for Rosa's week of 14 to 20 September 2026, unread. */
+export function missedReportRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    week_start: '2026-09-14',
+    week_end: '2026-09-20',
+    compiled_count: 3,
+    missed_count: 3,
+    read_at: null,
+    ...overrides,
+  };
+}
+
 export function fakeRecordGateway(overrides: Partial<RecordGateway> = {}): jest.Mocked<RecordGateway> {
   return {
     context: jest.fn(async () => ok(recordContextRow())),
@@ -270,6 +282,8 @@ export function fakeRecordGateway(overrides: Partial<RecordGateway> = {}): jest.
     trend: jest.fn(async () =>
       ok([{ medication_id: MED_ID, name: 'Metformin', points: [{ start: '2026-09-01', on_time: 3, late: 0, skipped: 0, not_confirmed: 1 }] }]),
     ),
+    missedReport: jest.fn(async () => ok(missedReportRow())),
+    markMissedReportRead: jest.fn(async () => ok({ marked: true })),
     ...overrides,
   } as jest.Mocked<RecordGateway>;
 }

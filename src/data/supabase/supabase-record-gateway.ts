@@ -15,5 +15,8 @@ export function createRecordGateway(client: SupabaseClient): RecordGateway {
     history: (args) => runRequest(client.rpc('record_history', { ...args })),
     trend: (from, to, bucket) =>
       runRequest(client.rpc('record_trend', { p_from: from, p_to: to, p_bucket: bucket })),
+    missedReport: () => runRequest(client.rpc('my_missed_report')),
+    markMissedReportRead: (weekStart) =>
+      runRequest(client.rpc('mark_missed_report_read', { p_week_start: weekStart })),
   };
 }

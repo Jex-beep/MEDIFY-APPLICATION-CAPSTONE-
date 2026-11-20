@@ -74,6 +74,11 @@ export function checkHistoryQuery(query: HistoryQuery): string | null {
   return search === '' ? null : search;
 }
 
+/** A weekly report's week starts on a Monday; anything else could never be one (it-14 D4). */
+export function assertWeekStart(day: DayKey): void {
+  if (!isDay(day) || new Date(`${day}T00:00:00Z`).getUTCDay() !== 1) throw invalid();
+}
+
 export function assertTrend(from: DayKey, to: DayKey, bucket: TrendBucket): void {
   assertRange(from, to, bucket === 'week' ? MAX_WEEK_TREND_DAYS : MAX_SPAN_DAYS);
 }

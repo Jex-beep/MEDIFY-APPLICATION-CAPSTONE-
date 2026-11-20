@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
@@ -12,6 +12,7 @@ import { medicineTitle, missedHeader, missedLine } from '@/domain/record-copy';
 import { lastCompleteWeek, nextWeek, previousWeek, rangeLabel, weekOf, type DayRange } from '@/domain/record-range';
 import { BackLink } from '@/features/companions/BackLink';
 import { TodayError, TodaySkeleton } from '@/features/today/TodayStatus';
+import { isValidDayKey } from '@/lib/dates';
 import { elevation, layout, palette, radii, spacing } from '@/theme';
 
 import { useRecordRead } from './use-record-read';
@@ -26,17 +27,42 @@ export function moreNotShown(n: number): string {
 }
 const LIMIT = 100;
 
+/** The week to open (it-14): `?week=` inside the first .. last complete week; otherwise the last. */
+export function openingWeek(param: string | undefined, first: DayRange, last: DayRange): DayRange {
+  if (!isValidDayKey(param)) return last;
+  const week = weekOf(param);
+  if (week.from < first.from) return first;
+  return week.from > last.from ? last : week;
+}
+
 function useMissed(repo: RecordRepository, week: DayRange) {
   return useRecordRead(repo, week.from, () =>
     repo.history(SELF, { ...week, outcome: 'notConfirmed', sort: 'dateAsc', offset: 0, limit: LIMIT }),
   );
 }
 
-function Missed({ context, repo }: { context: RecordContext; repo: RecordRepository }) {
+/**
+ * Seeing the last complete week's list marks its weekly report read (it-14 D5), once per visit.
+ * That week is the only one a report card is ever shown for. A failed mark is not shown: the
+ * card stays and the next visit marks it again.
+ */
+function useMarkReportRead(repo: RecordRepository, isLastWeekShown: boolean, week: DayRange) {
+  const isMarked = useRef(false);
+  useEffect(() => {
+    if (isMarked.current || !isLastWeekShown) return;
+    isMarked.current = true;
+    repo.markMissedReportRead(week.from).catch(() => undefined);
+  }, [repo, isLastWeekShown, week.from]);
+}
+
+type MissedProps = { context: RecordContext; repo: RecordRepository; weekParam?: string };
+
+function Missed({ context, repo, weekParam }: MissedProps) {
   const last = lastCompleteWeek(context.localToday);
   const first = weekOf(context.earliestDay ?? context.localToday);
-  const [week, setWeek] = useState(last);
+  const [week, setWeek] = useState(() => openingWeek(weekParam, first, last));
   const { state, reload } = useMissed(repo, week);
+  useMarkReportRead(repo, state.status === 'ready' && week.from === last.from, last);
 
   const list = () => {
     if (state.status === 'loading') return <TodaySkeleton />;
@@ -75,15 +101,23 @@ function Missed({ context, repo }: { context: RecordContext; repo: RecordReposit
 }
 
 /**
- * Missed doses (159, 180): last full week's doses not confirmed in time. [SIGN-OFF] Worked out
- * when opened; nothing is stored or sent. Owner only.
+ * Missed doses (159, 180): last full week's doses not confirmed in time, or the week in `?week=`.
+ * The list is worked out when opened; the weekly report (it-14) stores only the week and the
+ * count. Owner only.
  */
-export function MissedDosesScreen({ repository = repositories.record }: { repository?: RecordRepository }) {
+export function MissedDosesScreen({
+  repository = repositories.record,
+  week,
+}: {
+  repository?: RecordRepository;
+  /** ?week=YYYY-MM-DD: any day of the week to open; checked and clamped here. */
+  week?: string;
+}) {
   const context = useRecordContext(SELF, repository);
   const body = () => {
     if (context.state.status === 'loading') return <TodaySkeleton />;
     if (context.state.status !== 'ready') return <TodayError message={context.state.message} onRetry={context.reload} />;
-    return <Missed context={context.state.data} repo={repository} />;
+    return <Missed context={context.state.data} repo={repository} weekParam={week} />;
   };
   return (
     <Screen>

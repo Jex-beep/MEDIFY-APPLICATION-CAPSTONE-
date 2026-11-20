@@ -146,6 +146,16 @@ export function missedHeader(label: string, n: number): string {
   return `${label} · ${doses(n)} not confirmed in time`;
 }
 
+/** The weekly missed-dose report card (it-14 D5): the push's words, without "Tap to see which ones." */
+export const MISSED_REPORT_TITLE = 'Your weekly missed-dose report is ready';
+export const MISSED_REPORT_ACTION = 'See which ones';
+
+/** "3 doses weren't confirmed in time last week." / "1 dose wasn't confirmed in time last week." */
+export function missedReportBody(n: number): string {
+  const what = n === 1 ? "1 dose wasn't" : `${n} doses weren't`;
+  return `${what} confirmed in time last week.`;
+}
+
 /** Compare: "+1", "−1", "0". */
 export function countChange(a: number, b: number): string {
   const d = b - a;

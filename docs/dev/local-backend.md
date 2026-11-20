@@ -340,6 +340,43 @@ docker exec supabase_db_Medify psql -U postgres -d postgres -c "select kind, sta
 docker exec supabase_db_Medify psql -U postgres -d postgres -c "select kind, status, cancel_reason, attempts, last_error from sms_messages order by created_at desc limit 20;"
 ```
 
+### Weekly missed-dose report (iteration 14)
+
+Every Monday from 08:00 in each person's own time zone the server compiles last week's (Monday to Sunday) missed-dose report: one row per person and week in `weekly_missed_reports`, with the count of doses not confirmed in time. It never compiles while a dose of that week is still undecided, and only ever the most recent complete week. The list itself is not stored; Record -> Missed doses works it out when opened. The report is the person's own: no companion sees it, and it is never texted.
+
+**1. Compile.** `npm run db:seed`, then start the server (`cd server && npm start`). The weekly reports are looked for on the first pass after start-up and then at most every 15 minutes. When something is compiled the log shows one line, with counts only:
+
+```
+[missed-report] 3 compiled, 0 pushed, 3 in-app only, 0 with nothing missed
+```
+
+There is no `[push:log]` line: no phone has registered for push locally, so the in-app card is the delivery ("in-app only" is not a failure). Once a device is registered, the push reads "Your weekly missed-dose report is ready / 3 doses weren't confirmed in time last week. Tap to see which ones." A week with nothing missed is still compiled (count 0) but sends nothing and shows no card. A second pass compiles nothing more.
+
+```bash
+docker exec supabase_db_Medify psql -U postgres -d postgres -c "select p.display_name, r.week_start, r.missed_count, r.compiled_at, r.read_at from weekly_missed_reports r join profiles p on p.id = r.owner_id order by r.compiled_at desc;"
+```
+
+Rosa's `missed_count` equals what Record -> Missed doses shows for that week.
+
+**2. The card.** Sign in as Rosa (0917 000 0001) and open Record: "Your weekly missed-dose report is ready" is at the top with the count and the week. The count is worked out when Record is opened, so it can be lower than the compiled one after a late offline confirmation, and the card disappears if it reaches zero. "See which ones" opens Missed doses on that week and marks the report read; back on Record the card is gone, also on any other device. Opening Missed doses on that week through the "Missed doses" link marks it read too. Miguel, Rosa's companion, never sees a card on Rosa's record.
+
+**3. See the card again.**
+
+```bash
+docker exec supabase_db_Medify psql -U postgres -d postgres -c "update weekly_missed_reports set read_at = null;"
+```
+
+To compile again from scratch, `delete from weekly_missed_reports;` and restart the server.
+
+In mock mode (`EXPO_PUBLIC_DATA_SOURCE=mock`, `/?scenario=record`) Rosa's card shows the mock's last complete week; reading it lasts until the app is reloaded.
+
+### Iteration 15
+
+- **Stopping ends the escalation.** Stopping a medicine stops the second alert (FR-33) for its doses already past grace; the first alert still goes. The server summary counts such a dose as `skipped`.
+- **Erasing a participant's account on their request** (no 30 days): the operator command `npm run erase-account --prefix server -- --phone <number>`. Runbook: `docs/dev/participant-erasure.md`.
+- **Containers** for the web client and the server, with Compose and a Caddy reverse proxy: `docs/dev/deploy.md`.
+- **CI**: `.github/workflows/ci.yml` runs the app checks (`tsc`, lint, Jest), the server lint and tests, and the database verification suites on every pull request.
+
 ## 6. Tests
 
 On a fresh clone, run `npx expo start` once before `npx tsc --noEmit`: it writes the route types (`.expo/types/router.d.ts`) that the typecheck needs.

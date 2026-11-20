@@ -231,8 +231,9 @@ export function acceptCopy(name: string): { title: string; paragraphs: string[] 
     title: 'Before you accept',
     paragraphs: [
       `Medify will tell you when one of ${name}'s doses isn't confirmed in time. An alert shows ${name}'s name, the medicine, its dose and its time, for example: "${example.title}. ${example.body}"`,
-      `You'll be able to see ${name}'s medicines, schedule and today's doses. You can't change anything or record doses for ${name}.`,
-      "For now, alerts arrive inside Medify. When text messages arrive in a later version, anyone who can read your phone's messages could see them.",
+      `You'll be able to see ${name}'s medicines, schedule and dose record, including doses from before you were paired. You can't change anything or record doses for ${name}.`,
+      "Alerts appear in Medify and are also sent as a text message to your mobile number. A text message stays in your phone's inbox as plain text, so anyone who can read your messages could see it.",
+      `If an alert says Medify couldn't verify a dose, ${name}'s phone hadn't synced, so the dose may have been taken.`,
     ],
   };
 }

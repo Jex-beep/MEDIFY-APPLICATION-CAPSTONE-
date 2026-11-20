@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { CONTEXT } from '@/domain/test-helpers';
 
 import { RecordScreen } from './RecordScreen';
-import { fakeRecordRepo } from './test-repo';
+import { fakeRecordRepo, MISSED_REPORT } from './test-repo';
 
 jest.mock('expo-router', () => jest.requireActual('./test-repo').routerMock());
 
@@ -53,5 +53,18 @@ describe('RecordScreen (157, 179)', () => {
     await render(<RecordScreen repository={failing} />);
     expect(await screen.findByText('We could not reach Medify. Check your internet connection and try again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('shows the weekly missed-dose report card at the top, and none without a report (it-14)', async () => {
+    const repo = fakeRecordRepo({ missedReport: jest.fn(async () => MISSED_REPORT) });
+    await render(<RecordScreen repository={repo} />);
+    expect(await screen.findByRole('header', { name: 'Your weekly missed-dose report is ready' })).toBeTruthy();
+    expect(screen.getByText("3 doses weren't confirmed in time last week.")).toBeTruthy();
+
+    const none = fakeRecordRepo();
+    await render(<RecordScreen repository={none} />);
+    await screen.findByLabelText(/^86% taken on time/);
+    expect(none.missedReport).toHaveBeenCalled();
+    expect(screen.queryByText('Your weekly missed-dose report is ready')).toBeNull();
   });
 });

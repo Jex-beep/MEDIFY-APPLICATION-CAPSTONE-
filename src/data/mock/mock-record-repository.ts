@@ -5,6 +5,7 @@ import { daysIn, type DayRange } from '@/domain/record-range';
 import { fromDayKey, toDayKey } from '@/lib/dates';
 
 import type { CompanionDose, PersonView } from '../companion-types';
+import type { MissedReport } from '../missed-report-types';
 import type {
   DoseOutcome,
   HistoryPage,
@@ -18,16 +19,22 @@ import type {
 } from '../record-types';
 import type { Clock, RecordRepository } from '../repository';
 import { ReadError } from '../supabase/read-error';
-import { accessLostMessage, assertPairing, assertRange, assertTrend, checkHistoryQuery } from '../supabase/record-errors';
+import {
+  accessLostMessage,
+  assertPairing,
+  assertRange,
+  assertTrend,
+  assertWeekStart,
+  checkHistoryQuery,
+} from '../supabase/record-errors';
 import type { DayKey, DoseView, Medicine } from '../types';
 
 import { buildDayViews } from './build-day';
 import type { MockCompanionStore } from './mock-companion-store';
-import type { MockIntake, MockStore } from './mock-store';
+import { MockMissedReports } from './mock-missed-report';
+import { hhmm, intakeRow } from './mock-record-rows';
+import type { MockStore } from './mock-store';
 import { MOCK_TIMEZONE } from './mock-timezone';
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 const COMPANION_OUTCOMES: Partial<Record<CompanionDose['state'], DoseOutcome>> = {
   taken: 'onTime',
@@ -38,29 +45,6 @@ const COMPANION_OUTCOMES: Partial<Record<CompanionDose['state'], DoseOutcome>> =
 
 const isScheduled = (m: Medicine) => m.versions.some((v) => v.regimen.type !== 'asNeeded');
 
-/** An as-needed intake as a History row (it-9 D6): no due time, outcome `asNeeded`. */
-function intakeRow(intake: MockIntake, medicine: Medicine): HistoryRow {
-  const takenAt = new Date(intake.takenAt);
-  const day = toDayKey(takenAt);
-  const time = hhmm(takenAt);
-  return {
-    id: intake.id,
-    medicationId: medicine.id,
-    medicationName: medicine.name,
-    dosage: intake.dosage,
-    form: medicine.form,
-    day,
-    localTime: time,
-    window: null,
-    period: periodOf(takenAt),
-    outcome: 'asNeeded',
-    confirmedDay: day,
-    confirmedTime: time,
-    skippedTime: null,
-    withdrawnTime: null,
-  };
-}
-
 /**
  * The mock Record (it-6 D5). Self scope plays the server from the shared dose store, day by
  * day, with the same card states as Today, so a confirm on Today moves these counts at once.
@@ -70,6 +54,7 @@ export class MockRecordRepository implements RecordRepository {
   private readonly store: MockStore;
   private readonly companions: MockCompanionStore;
   private readonly clock: Clock;
+  private readonly reports = new MockMissedReports();
 
   constructor(store: MockStore, companions: MockCompanionStore, clock: Clock) {
     this.store = store;
@@ -130,6 +115,20 @@ export class MockRecordRepository implements RecordRepository {
     await Promise.resolve();
     assertTrend(from, to, bucket);
     return trendBuckets(this.rows({ kind: 'self' }, { from, to }), { from, to }, bucket);
+  }
+
+  /** The user's own last complete week only, with the live not-confirmed count (it-14 D4). */
+  async missedReport(): Promise<MissedReport | null> {
+    await Promise.resolve();
+    return this.reports.current(this.clock.now(), (week) =>
+      this.rows({ kind: 'self' }, week).filter((r) => r.outcome === 'notConfirmed').length,
+    );
+  }
+
+  async markMissedReportRead(weekStart: DayKey): Promise<void> {
+    await Promise.resolve();
+    assertWeekStart(weekStart);
+    this.reports.markRead(weekStart, this.clock.now());
   }
 
   subscribe(listener: () => void): () => void {

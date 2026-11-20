@@ -1,0 +1,11 @@
+# Context for server/Dockerfile: production dependencies, src/ and scripts/ only.
+# Every dot-file and dot-directory stays out, including local .env files.
+.*
+**/.*
+node_modules
+coverage
+*.md
+**/*.test.js
+src/test
+Dockerfile
+eslint.config.js

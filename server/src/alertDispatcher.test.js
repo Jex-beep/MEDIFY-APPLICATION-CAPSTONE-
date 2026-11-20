@@ -131,6 +131,8 @@ describe('who must not be alerted about', () => {
     ['not_due', 'skipped'],
     ['before_pairing', 'skipped'],
     ['different_companion', 'skipped'],
+    // Plan it-15 D1: the medicine was stopped, so there is no second alert.
+    ['stopped', 'skipped'],
     ['no_companion', 'noCompanion'],
     ['owner_inactive', 'noCompanion'],
     ['something_new', 'failed'],

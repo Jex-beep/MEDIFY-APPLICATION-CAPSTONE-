@@ -1,6 +1,7 @@
 import type { AccountRepository } from './account/account-repository';
 import type { AdminRepository } from './admin/admin-repository';
 import type { AsNeededDay, AsNeededErrorCode, AsNeededIntake } from './as-needed-types';
+import type { MissedReport } from './missed-report-types';
 import type {
   CompanionErrorCode,
   CompanionOverview,
@@ -129,6 +130,13 @@ export interface RecordRepository {
   history(scope: RecordScope, query: HistoryQuery): Promise<HistoryPage>;
   /** The signed-in user's own trend only: there is no companion path (D2). */
   trend(from: DayKey, to: DayKey, bucket: TrendBucket): Promise<TrendSeries[]>;
+  /**
+   * The signed-in user's own weekly missed-dose report for their last complete week (it-14 D4),
+   * or null when there is none or nothing in it is still missed. There is no companion path.
+   */
+  missedReport(): Promise<MissedReport | null>;
+  /** Marks the user's own report for that week (a Monday) read; another week is a no-op. */
+  markMissedReportRead(weekStart: DayKey): Promise<void>;
   subscribe(listener: () => void): () => void;
 }
 
