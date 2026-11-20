@@ -5,10 +5,12 @@ import { createLowStockDispatcher } from './lowStockDispatcher.js'
 import { createPromptDispatcher } from './promptDispatcher.js'
 import { createPurgeWarner } from './purgeWarner.js'
 import { createScheduler } from './scheduler.js'
+import { createSmsDispatcher } from './smsDispatcher.js'
 import { createTimingLoader } from './config/timing.js'
 import { readEnv } from './config/env.js'
 import { createRepository } from './db/repository.js'
 import { createRetentionRepository } from './db/retentionRepository.js'
+import { createSmsRepository } from './db/smsRepository.js'
 import { createTransport } from './transport/pushTransport.js'
 import { createSmsGateway } from './transport/smsGateway.js'
 
@@ -44,6 +46,7 @@ async function main() {
     lowStockDispatcher: createLowStockDispatcher({ repo, transport, timing }),
     accountPurger: createAccountPurger({ repo: retentionRepo }),
     purgeWarner: createPurgeWarner({ repo: retentionRepo, sms }),
+    smsDispatcher: createSmsDispatcher({ repo: createSmsRepository(env), sms }),
   })
 
   scheduler.start(env.cronExpression)
@@ -65,9 +68,9 @@ async function main() {
   process.on('SIGINT', () => shutdown('SIGINT'))
 }
 
-/** Says at start-up whether a deactivated account can be erased with these settings. */
+/** Says at start-up whether texts reach anyone, and whether a deactivated account can be erased. */
 function smsModeNote(sms) {
-  if (!sms.delivers) return '(accepts nothing: no deactivated account is erased)'
+  if (!sms.delivers) return '(texts are only logged, none is sent: no deactivated account is erased)'
   if (sms.name === 'log') return '(LOCAL TESTING ONLY: a logged text counts as sent)'
   return ''
 }

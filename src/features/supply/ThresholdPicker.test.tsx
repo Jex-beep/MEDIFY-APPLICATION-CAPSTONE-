@@ -1,9 +1,21 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+
+import { palette } from '@/theme';
+import { contrastRatio } from '@/theme/contrast';
 
 import { MED_ID, supplyItem } from './supply-test-items';
 import { ThresholdPicker, thresholdOptions } from './ThresholdPicker';
 
 describe('ThresholdPicker (it-5 D10)', () => {
+  it('the select shows its edge like a text field, at least 3:1 (it-13, WCAG 1.4.11)', async () => {
+    await render(<ThresholdPicker item={supplyItem()} setThreshold={jest.fn()} onSavedNotRefreshed={jest.fn()} />);
+    const select = screen.getByRole('button', { name: 'Warn me for Metformin: 3 days before it runs out' });
+    const edge = StyleSheet.flatten(select.props.style).borderColor as string;
+    expect(edge).toBe(palette.light.controlBorder);
+    expect(contrastRatio(edge, palette.light.surface)).toBeGreaterThanOrEqual(3);
+  });
+
   it('Save calls setThreshold(id, 5) once and closes', async () => {
     let finish: (v: { ok: true; data: ReturnType<typeof supplyItem> }) => void = () => undefined;
     const setThreshold = jest.fn(

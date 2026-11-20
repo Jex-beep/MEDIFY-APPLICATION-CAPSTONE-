@@ -21,6 +21,8 @@ export function AppHeader() {
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
 
   const accountLabel = isWide && profile ? profile.displayName : 'My Account';
+  // The spoken name starts with the visible words, so voice control can find it (WCAG 2.5.3).
+  const accountSpoken = isWide && profile ? `${profile.displayName}, My Account` : 'My Account';
   const signOutLabel = isWide ? 'Sign Out' : 'Sign out';
 
   return (
@@ -31,7 +33,7 @@ export function AppHeader() {
           <Link href="/account" asChild>
             <PressableScale
               accessibilityRole="link"
-              accessibilityLabel="My Account"
+              accessibilityLabel={accountSpoken}
               style={styles.link}>
               <AppText variant="body" tone="textMuted">
                 {accountLabel}

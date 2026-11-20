@@ -76,7 +76,7 @@ export function DateStepper({
         />
       </View>
       {error && (
-        <AppText tone="alertStrong" variant="bodyStrong">
+        <AppText tone="alertStrong" variant="bodyStrong" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       )}

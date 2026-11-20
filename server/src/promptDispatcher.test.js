@@ -92,6 +92,40 @@ describe('doses the user has already dealt with', () => {
   })
 })
 
+describe('past the grace deadline (it-13 C87)', () => {
+  test('a dose whose grace has ended is not asked about: the companion alert has taken over', async () => {
+    const row = makeSchedulerRow()
+    const { transport, dispatcher } = setup({ rows: [row] })
+
+    const summary = await dispatcher.dispatch([row], at(15))
+
+    expect(summary.considered).toBe(0)
+    expect(transport.sent).toHaveLength(0)
+  })
+
+  test('one minute before the deadline it still is', async () => {
+    const row = makeSchedulerRow()
+    const { transport, dispatcher } = setup({ rows: [row] })
+
+    await dispatcher.dispatch([row], at(14))
+
+    expect(transport.sent).toHaveLength(1)
+  })
+
+  test('a claim the database refuses (guard running, already sent) sends nothing', async () => {
+    const row = makeSchedulerRow()
+    const repo = createFakeRepo({ doses: [row], devices: { rosa: [{ fcm_token: 't', platform: 'android' }] } })
+    repo.claimPrompt = async () => false
+    const transport = createFakeTransport()
+    const dispatcher = createPromptDispatcher({ repo, transport, logger: silentLogger })
+
+    const summary = await dispatcher.dispatch([row], at(0))
+
+    expect(summary.skipped).toBe(1)
+    expect(transport.sent).toHaveLength(0)
+  })
+})
+
 describe('when there is nowhere to send', () => {
   test('a user with no registered device is recorded as failed', async () => {
     const { repo, dispatcher } = setup({ devices: {} })

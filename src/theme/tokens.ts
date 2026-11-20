@@ -4,6 +4,7 @@ export type ColorName =
   | 'surface'
   | 'surfaceMuted'
   | 'border'
+  | 'controlBorder'
   | 'text'
   | 'textMuted'
   | 'primary'
@@ -35,7 +36,10 @@ const light: Palette = {
   headerBg: '#FAF8F3',
   surface: '#FFFFFF',
   surfaceMuted: '#EFEDE7',
+  // Decoration only (cards, dividers). The edge of a field uses controlBorder.
   border: '#E2DFD6',
+  // The edge of a text field: at least 3:1 on surface and background (WCAG 1.4.11).
+  controlBorder: '#7D8480',
   text: '#1C2421',
   textMuted: '#55605B',
   primary: '#1E5B4A',
@@ -69,6 +73,7 @@ const dark: Palette = {
   surface: '#1D2421',
   surfaceMuted: '#252D29',
   border: '#34403A',
+  controlBorder: '#7E8A84',
   text: '#ECEFEC',
   textMuted: '#AAB4AF',
   primary: '#7FC3A9',

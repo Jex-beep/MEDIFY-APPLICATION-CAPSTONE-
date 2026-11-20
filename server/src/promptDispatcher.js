@@ -21,11 +21,15 @@ export function createPromptDispatcher({ repo, transport, logger = console }) {
 
       for (const dose of doses) {
         if (!needsPrompt(toDose(dose), now, dose.prompt_sent)) continue
+        // Past the grace deadline the companion alert has taken over; the database would
+        // refuse the claim anyway (it-13 C87), so it is not asked every minute.
+        if (isPastGrace(dose, now)) continue
         summary.considered += 1
 
         const claimed = await repo.claimPrompt(dose, now)
         if (!claimed) {
-          // Another pass got there first. Not an error.
+          // Another pass got there first, or the database refused it (a duplicate guard is
+          // running: asked again next minute). Not an error.
           summary.skipped += 1
           continue
         }
@@ -78,6 +82,11 @@ export function buildPromptPayload(dose) {
       medicationId: dose.medication_id,
     },
   }
+}
+
+function isPastGrace(row, now) {
+  const deadline = row.grace_deadline ? new Date(row.grace_deadline) : null
+  return deadline !== null && !Number.isNaN(deadline.getTime()) && now.getTime() >= deadline.getTime()
 }
 
 /** The view returns snake_case; the evaluator works in camelCase. */

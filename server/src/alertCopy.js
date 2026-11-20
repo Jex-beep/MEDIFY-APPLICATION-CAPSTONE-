@@ -27,7 +27,7 @@ export function formatAlertTime(iso, timeZone) {
   return `${pick('hour')}:${pick('minute')} ${pick('dayPeriod').toLowerCase()}`
 }
 
-function dueText(payload, timeZone) {
+export function dueText(payload, timeZone) {
   const window = WINDOW_TIME[payload.window_name]
   if (payload.schedule_kind === 'window' && window) return window
   return formatAlertTime(payload.scheduled_for, timeZone)

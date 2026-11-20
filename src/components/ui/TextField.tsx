@@ -101,7 +101,7 @@ export function TextField({
         {action}
       </View>
       {error && (
-        <View style={styles.errorRow}>
+        <View style={styles.errorRow} accessibilityLiveRegion="polite">
           <SymbolView
             name={{ ios: 'exclamationmark.circle', android: 'error', web: 'error' }}
             size={ICON_SIZE}
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: c.controlBorder,
     backgroundColor: c.surface,
     gap: spacing.sm,
   },

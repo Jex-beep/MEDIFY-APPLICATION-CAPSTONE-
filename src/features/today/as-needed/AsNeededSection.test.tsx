@@ -70,6 +70,28 @@ describe('AsNeededSection (it-9 D7)', () => {
     await waitFor(() => expect(screen.queryByText('Record a dose of Paracetamol?')).toBeNull());
   });
 
+  it('opening the record dialog calls onOpenDialog once (Today stops listening, it-12)', async () => {
+    const onOpenDialog = jest.fn();
+    await render(
+      <AsNeededSection
+        asNeeded={fakeAsNeeded({ day: asNeededDay([paracetamol({ todayIntakes: [], lastTakenAt: null })]) })}
+        filter="toTake"
+        isWide={false}
+        onOpenDialog={onOpenDialog}
+      />,
+    );
+    expect(onOpenDialog).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: /^Record a dose of Paracetamol/ }));
+    expect(screen.getByText('Record a dose of Paracetamol?')).toBeTruthy();
+    expect(onOpenDialog).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the record dialog without onOpenDialog', async () => {
+    await renderSection(fakeAsNeeded({ day: asNeededDay([paracetamol({ todayIntakes: [], lastTakenAt: null })]) }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Record a dose of Paracetamol/ }));
+    expect(screen.getByText('Record a dose of Paracetamol?')).toBeTruthy();
+  });
+
   it('shows "recorded, not refreshed" as a notice after the dialog closes', async () => {
     const record = jest.fn(async () => ({
       ok: false as const,

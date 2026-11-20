@@ -53,25 +53,21 @@ export function createRepository(env) {
     },
 
     /**
-     * Claims the right to send a prompt for this dose.
+     * Claims the right to send a prompt for this dose (it-13 D3).
      *
-     * Returns false when a row already exists, which is how the minute-cron
-     * avoids prompting twice. The record is written *before* the send, so a
-     * crash mid-dispatch can only ever lose a notification, never duplicate it.
+     * The database locks the dose, re-checks it (pending, not undone, medicine not stopped,
+     * account active, due, before its grace deadline, no duplicate guard running), writes the
+     * dispatch record and queues the text in one transaction. Returns true only for a claim;
+     * a refusal ('already_sent', 'guarded', 'too_late', ...) is false and nothing is sent.
+     * The record is written before the send, so a crash can only lose a push, never repeat it.
      */
     async claimPrompt(dose, now) {
-      const { error } = await client.from('notification_dispatches').insert({
-        kind: 'due_dose',
-        account_id: dose.owner_id,
-        dose_event_id: dose.id,
-        reference_time: dose.scheduled_for,
-        dispatched_at: now.toISOString(),
+      const { data, error } = await client.rpc('claim_due_prompt', {
+        p_dose_event_id: dose.id,
+        p_now: now.toISOString(),
       })
-      if (error) {
-        if (isUniqueViolation(error)) return false
-        throw error
-      }
-      return true
+      if (error) throw error
+      return data?.claimed === true
     },
 
     /**
@@ -187,9 +183,4 @@ export function createRepository(env) {
       return doseIds.length
     },
   }
-}
-
-/** Postgres 23505, however the client surfaces it. */
-function isUniqueViolation(error) {
-  return error?.code === '23505' || /duplicate key/i.test(error?.message ?? '')
 }

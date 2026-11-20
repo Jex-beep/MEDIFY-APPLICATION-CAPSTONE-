@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: c.controlBorder,
     backgroundColor: c.surface,
   },
   pressed: { backgroundColor: c.surfaceMuted },

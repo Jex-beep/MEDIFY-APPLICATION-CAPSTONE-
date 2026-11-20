@@ -81,4 +81,31 @@ describe('triggerDownload', () => {
     expect(() => triggerDownload(BYTES, 'a.pdf', undefined, env)).toThrow('No page to download from');
     expect(url.createObjectURL).not.toHaveBeenCalled();
   });
+
+  describe('without an env: uses the page it runs in', () => {
+    const globals = globalThis as unknown as { document?: unknown };
+    const original = globals.document;
+    afterEach(() => {
+      globals.document = original;
+      jest.restoreAllMocks();
+    });
+
+    it('fails when there is no page (the phone)', () => {
+      globals.document = undefined;
+      expect(() => triggerDownload(BYTES, 'a.pdf')).toThrow('No page to download from');
+    });
+
+    it('downloads through the page document and frees the blob after REVOKE_MS', () => {
+      const { env, link, body } = fakeEnv();
+      globals.document = env.document;
+      const create = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:medify/2');
+      const revoke = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+      triggerDownload(BYTES, 'a.pdf');
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(body.appendChild).toHaveBeenCalledWith(link);
+      expect(link.click).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(REVOKE_MS);
+      expect(revoke).toHaveBeenCalledWith('blob:medify/2');
+    });
+  });
 });

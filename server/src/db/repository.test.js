@@ -38,6 +38,18 @@ describe('repository writes', () => {
     expect(calls).toContainEqual(['dose_events', 'is', 'withdrawn_at', null])
   })
 
+  test('claimPrompt asks claim_due_prompt, and anything but claimed: true is not a claim (it-13 D3)', async () => {
+    calls.length = 0
+    const repo = createRepository({ supabaseUrl: 'http://x', serviceRoleKey: 'k' })
+
+    const claimed = await repo.claimPrompt({ id: 'dose-1' }, new Date('2026-11-20T00:00:00.000Z'))
+
+    expect(calls).toEqual([
+      ['rpc', 'claim_due_prompt', { p_dose_event_id: 'dose-1', p_now: '2026-11-20T00:00:00.000Z' }],
+    ])
+    expect(claimed).toBe(false)
+  })
+
   test('topUpDoseEvents calls the service-role top-up', async () => {
     calls.length = 0
     const repo = createRepository({ supabaseUrl: 'http://x', serviceRoleKey: 'k' })

@@ -284,6 +284,62 @@ Text messages (iteration 12, the FR-05a warning) have two settings in `server/.e
 - `SMS_LOG_COUNTS_AS_SENT`: `true` (exactly that word) makes the log driver count a logged text as sent, so the warning-then-purge flow can be followed on demo accounts. **Local testing only**; it is `false` by default and the start-up line says which mode is on.
  Without the scheduler, Today still shows "Not confirmed in time" after grace, with no companion line (nothing was sent, so nothing is claimed).
 
+### Text messages (iteration 13)
+
+Since iteration 13 the server also hands every due-dose prompt (FR-27), every companion alert and its escalation (FR-32, FR-33), the "has now confirmed" follow-up (FR-30c) and the pairing notices (FR-06: paused, resumed, left, deleted, deactivated) to the SMS gateway. Each text is a row in the `sms_messages` table, with no phone number and no message text in it: the number is read, and the text built, at the moment of hand-off. Hand-off is what NFR-06 (prompt) and NFR-09 (alert) measure, so the timing can be checked locally with the log gateway.
+
+**Start the server**
+
+```bash
+cp server/.env.example server/.env    # once; set SUPABASE_SERVICE_ROLE_KEY from `npx supabase status -o env`
+npm run server:install                # once
+cd server && npm start                # or, from the root: npm run dev --prefix server
+```
+
+Never commit `server/.env`. The start-up line says whether texts are only logged. Each text appears as one line:
+
+```
+[sms:log] would text the number ending 0001: Medify: Test 10 mg is due at 3:42 pm. Open Medify to confirm when you have taken it.
+```
+
+Only the last four digits of the number are logged. The text names the medicine, as the push log does: local only.
+
+**1. A prompt (FR-27, NFR-06).** `npm run db:seed`, then sign in as Rosa (0917 000 0001). Medicines → add a medicine (for example "Test", 10 mg, priority "High — tell my companion quickly") with a time two minutes from now, every day. Within a minute of that time the server log shows one `[sms:log]` line to the number ending 0001. Confirming the dose before its time: no text.
+
+**2. The alert and the escalation (FR-32, FR-33, NFR-09).** Rosa is paired with Miguel (0917 000 0002) in the seed. Leave the test dose unconfirmed: at the end of its grace period (15 minutes for High) one alert text goes to the number ending 0002, and Miguel's Alerts shows the alert as before. An hour later (the escalation interval) a second text goes. Confirm the dose between the two and no escalation is sent.
+
+**3. Follow-ups need an accepted alert (FR-30c).** With the default settings the log gateway answers "not accepted", so the alert text is recorded `not_accepted` and the follow-up is cancelled (`alert_not_texted`): the companion is never told "has now confirmed" about an alert they were never texted. Set `SMS_LOG_COUNTS_AS_SENT=true` in `server/.env`, restart the server and repeat step 2: after Rosa confirms, one follow-up line goes to the number ending 0002. Set it back to `false` afterwards. It is for local testing only.
+
+**4. No prompt during the duplicate guard.** Give the test medicine two times ten minutes apart (the guard is half the interval, so five minutes from a confirmation). Confirm the first dose about seven minutes after its time: the guard then runs until two minutes after the second dose's time, and Today shows that dose as blocked ("You do not need to take this again right now"). No prompt text goes for it while the guard runs; it goes on the first pass after the guard ends, and never at or after the dose's grace deadline.
+
+**5. Deactivation (FR-06).** Rosa deactivates her account in My Account: Miguel's number gets the FR-06 notice. After that no prompt and no alert is texted for her.
+
+**The timing (NFR-06, NFR-09)**
+
+```bash
+docker exec supabase_db_Medify psql -U postgres -d postgres -c "select kind, status, due_at, handed_off_at, seconds_to_hand_off from v_sms_timing order by due_at desc limit 20;"
+```
+
+`due_prompt` rows are NFR-06; `companion_alert` rows are NFR-09. `seconds_to_hand_off` is the time from when the text was due (the dose time, or the grace deadline for an alert) to the gateway's answer; it should be under 60. With the log gateway `status` is `not_accepted` (or `accepted` with `SMS_LOG_COUNTS_AS_SENT=true`).
+
+**Statuses and why a text was not sent.** `queued` (waiting for the next pass, once a minute), `sending` (handed to the gateway; a pass that died is retried after 5 minutes, so one text may repeat after a crash), `accepted`, `not_accepted` (final), `failed` (5 errors in a row), `cancelled`. Every text is checked again just before hand-off, and `cancel_reason` says why one was dropped:
+
+| Reason | Meaning |
+|---|---|
+| `resolved` | the dose was confirmed, skipped or undone in the meantime |
+| `stopped` | the medicine was stopped |
+| `too_late` | a prompt that would arrive at or after the dose's grace deadline |
+| `pairing_ended` | the pairing ended, or the companion changed |
+| `owner_inactive` | the dose owner's account is no longer active |
+| `recipient_inactive` | the person to be texted is no longer active |
+| `no_phone` | the person to be texted has no number |
+| `alert_not_texted` | a follow-up whose alert text was never accepted |
+| `stale` | an alert more than the escalation interval (60 minutes) late, for example after the server was stopped for hours; the escalation has its own text, and the in-app alert is unchanged |
+
+```bash
+docker exec supabase_db_Medify psql -U postgres -d postgres -c "select kind, status, cancel_reason, attempts, last_error from sms_messages order by created_at desc limit 20;"
+```
+
 ## 6. Tests
 
 On a fresh clone, run `npx expo start` once before `npx tsc --noEmit`: it writes the route types (`.expo/types/router.d.ts`) that the typecheck needs.

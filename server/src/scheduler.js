@@ -28,6 +28,7 @@ export function createScheduler({
   lowStockDispatcher,
   accountPurger,
   purgeWarner,
+  smsDispatcher,
   logger = console,
   clock = () => new Date(),
 }) {
@@ -84,6 +85,21 @@ export function createScheduler({
     }
   }
 
+  /**
+   * Hands the texts queued by the prompts and alerts just claimed to the gateway (it-13 D8).
+   * Time-critical (NFR-06, NFR-09), so it runs straight after them. A failure is logged and
+   * never stops the pass: the texts stay queued and the next minute tries again.
+   */
+  async function dispatchSms(now) {
+    if (!smsDispatcher) return null
+    try {
+      return await smsDispatcher.dispatch(now)
+    } catch (error) {
+      logger.error(`[scheduler] text messages failed: ${error.message}`)
+      return { claimed: 0, accepted: 0, notAccepted: 0, errors: 1 }
+    }
+  }
+
   async function dispatchLowStock(now) {
     if (!lowStockDispatcher) return { sent: 0, deferred: 0, failed: 0 }
     try {
@@ -108,6 +124,7 @@ export function createScheduler({
 
       const prompts = await promptDispatcher.dispatch(doses, startedAt)
       const alerts = await alertDispatcher.dispatch(doses, startedAt)
+      const sms = await dispatchSms(startedAt)
 
       // Record what is now definitively late. This changes no alerting — that
       // has already happened — but it lets the day's list say so plainly.
@@ -137,6 +154,7 @@ export function createScheduler({
         examined: doses.length,
         prompts,
         alerts,
+        sms,
         lowStock,
         purges: retention?.purges ?? null,
         purgeWarnings: retention?.purgeWarnings ?? null,

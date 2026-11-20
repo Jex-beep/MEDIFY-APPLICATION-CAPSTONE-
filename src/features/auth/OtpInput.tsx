@@ -63,7 +63,11 @@ export function OtpInput({ value, onChange, error }: OtpInputProps) {
           style={styles.overlay}
         />
       </View>
-      {error && <AppText tone="alertStrong">{error}</AppText>}
+      {error && (
+        <AppText tone="alertStrong" accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      )}
     </View>
   );
 }

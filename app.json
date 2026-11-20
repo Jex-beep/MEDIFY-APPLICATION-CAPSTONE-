@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.medify.app",
       "adaptiveIcon": {
         "backgroundColor": "#163F35",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -44,7 +45,9 @@
           "color": "#163F35",
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

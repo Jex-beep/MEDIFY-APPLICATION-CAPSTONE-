@@ -32,6 +32,8 @@ const LABEL_TONE: Readonly<Record<ButtonVariant, ColorName>> = {
   ghost: 'primary',
 };
 
+const DISABLED_TONE: ColorName = 'textMuted';
+
 export function Button({
   label,
   onPress,
@@ -44,7 +46,8 @@ export function Button({
   style,
 }: ButtonProps) {
   const isInactive = isDisabled || isBusy;
-  const tone = LABEL_TONE[variant];
+  // Disabled: muted surface and label instead of fading, so the label still reads at 4.5:1 (it-13).
+  const tone = isDisabled ? DISABLED_TONE : LABEL_TONE[variant];
   return (
     <PressableScale
       accessibilityRole="button"
@@ -53,7 +56,7 @@ export function Button({
       accessibilityState={{ disabled: isInactive, busy: isBusy }}
       disabled={isInactive}
       onPress={onPress}
-      style={[styles.base, variantStyles[variant], isDisabled && styles.disabled, style]}
+      style={[styles.base, variantStyles[variant], isDisabled && variant !== 'ghost' && styles.disabled, style]}
       pressedStyle={pressedStyles[variant]}>
       <View style={styles.content}>
         {isBusy ? (
@@ -87,9 +90,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  disabled: {
-    opacity: 0.5,
-  },
+  disabled: { backgroundColor: c.surfaceMuted, borderColor: c.border },
 });
 
 const variantStyles = StyleSheet.create({

@@ -32,4 +32,9 @@ describe('OtpInput (plan D13)', () => {
     expect(screen.getByLabelText('6-digit code. Enter the 6-digit code from the SMS.')).toBeTruthy();
     expect(screen.getByText('Enter the 6-digit code from the SMS.')).toBeTruthy();
   });
+
+  it('says a new error as soon as it appears (it-13)', async () => {
+    await render(<OtpInput value="12" onChange={jest.fn()} error="That code is not right." />);
+    expect(screen.getByText('That code is not right.').props.accessibilityLiveRegion).toBe('polite');
+  });
 });

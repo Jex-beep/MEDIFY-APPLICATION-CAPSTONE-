@@ -1,4 +1,4 @@
-import { authRepository, mockControls, repositories, resolveScenario } from './index';
+import { authRepository, dataSource, mockControls, offline, repositories, resolveScenario, sessionHooks } from './index';
 
 describe('data index', () => {
   it('falls back to the morning scenario for unknown values', () => {
@@ -8,6 +8,16 @@ describe('data index', () => {
     expect(resolveScenario('companions')).toBe('companions');
     expect(resolveScenario('record')).toBe('record');
     expect(resolveScenario('admin')).toBe('admin');
+  });
+
+  it('uses the mock under test, where the session hooks do nothing and offline mode is unsupported', () => {
+    expect(dataSource).toBe('mock');
+    expect(() => {
+      sessionHooks.onSignedOut();
+      sessionHooks.autoRefresh.start();
+      sessionHooks.autoRefresh.stop();
+    }).not.toThrow();
+    expect(offline.snapshot().isSupported).toBe(false);
   });
 
   it('exposes repositories and lets dev tools switch scenarios', async () => {
