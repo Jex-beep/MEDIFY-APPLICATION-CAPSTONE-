@@ -1,6 +1,8 @@
 import { formatShortDate } from '@/lib/dates';
 import { formatLocalPhone } from '@/lib/phone';
 
+import { formatKeepUntil, keepUntilFrom } from './keep-until';
+
 /**
  * My Account copy (it-7 D5; 164, 165, 166, 183). [SIGN-OFF] C83 / it-12 D9: the "one year"
  * sentence is back now that FR-05a is built; C45: the number hint no longer claims SMS reminders.
@@ -67,6 +69,20 @@ export function numberChangedText(phone: string): string {
 /** "15 Dec 2026" */
 export function formatDueDate(due: Date): string {
   return formatShortDate(due);
+}
+
+/** "14 December 2027" for a real purge day (it-16 D9), or null: then the dateless wording stays. */
+export function keepUntilText(keepUntil: unknown): string | null {
+  const day = keepUntilFrom(keepUntil);
+  return day ? formatKeepUntil(day) : null;
+}
+
+/** The "Your account is deactivated" card on Your account, with the purge date when known. */
+export function deactivatedStatusText(keepUntil: string | null | undefined): string {
+  const date = keepUntilText(keepUntil);
+  return date
+    ? `${ACCOUNT_COPY.statusDeactivated} It will be permanently deleted after ${date} unless you reactivate it.`
+    : ACCOUNT_COPY.statusDeactivated;
 }
 
 export function deletionStatusText(due: Date | null): string {

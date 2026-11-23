@@ -340,6 +340,13 @@ docker exec supabase_db_Medify psql -U postgres -d postgres -c "select kind, sta
 docker exec supabase_db_Medify psql -U postgres -d postgres -c "select kind, status, cancel_reason, attempts, last_error from sms_messages order by created_at desc limit 20;"
 ```
 
+**Retention of text-message records (iteration 16).** A finished text (`accepted`, `not_accepted`, `failed`, `cancelled`) is deleted once it is older than `system_timing.sms_ledger_days` days (90 by default, 30 to 730): the server runs `purge_old_sms_messages` at most hourly, after the account purge, and logs counts only. A `queued` or `sending` row is never deleted. For a study, raise the setting before the first session (`docs/dev/study-extract.md`). To see what is kept:
+
+```bash
+docker exec supabase_db_Medify psql -U postgres -d postgres -c "select status, count(*) from sms_messages group by 1;"
+docker exec supabase_db_Medify psql -U postgres -d postgres -c "select sms_ledger_days from system_timing;"
+```
+
 ### Weekly missed-dose report (iteration 14)
 
 Every Monday from 08:00 in each person's own time zone the server compiles last week's (Monday to Sunday) missed-dose report: one row per person and week in `weekly_missed_reports`, with the count of doses not confirmed in time. It never compiles while a dose of that week is still undecided, and only ever the most recent complete week. The list itself is not stored; Record -> Missed doses works it out when opened. The report is the person's own: no companion sees it, and it is never texted.
@@ -376,6 +383,14 @@ In mock mode (`EXPO_PUBLIC_DATA_SOURCE=mock`, `/?scenario=record`) Rosa's card s
 - **Erasing a participant's account on their request** (no 30 days): the operator command `npm run erase-account --prefix server -- --phone <number>`. Runbook: `docs/dev/participant-erasure.md`.
 - **Containers** for the web client and the server, with Compose and a Caddy reverse proxy: `docs/dev/deploy.md`.
 - **CI**: `.github/workflows/ci.yml` runs the app checks (`tsc`, lint, Jest), the server lint and tests, and the database verification suites on every pull request.
+
+### Iteration 16
+
+- **Forgot password? (reset by code).** Log in -> "Forgot password?" opens `/forgot-password`: the number, the 6-digit code texted by the sign-in service (the same code as sign-up), then a new password (at least 8 characters). Every number gets the same answer ("If 0917 *** 0013 has a Medify account, we've texted it a 6-digit code."), registered or not. Saving signs the account out on every other phone and browser and then signs in with the new password; if that sign-in fails, Log in says "Your password was changed. Sign in with your new password." Locally only the test numbers above (0917 000 0010 to 0023) receive a code, `123456`; an account must exist on that number first (sign up 0917 000 0013, for example). An account an administrator deactivated cannot be reset. In mock mode the code is `123456` for any number. `npm run db:seed` restores the demo passwords.
+- **The purge date.** A deactivated account's prompt and banner (and the card on Your account) say "permanently deleted after {date}": the date the 30-day warning gave, or, before any warning, the earliest it could give (one year after deactivation, or 30 days from now if that is later), as a calendar day in the account's time zone.
+- **The study extract**: `npm run study-extract --prefix server -- --codes <codes.csv> --out <extract.csv>`. Runbook: `docs/dev/study-extract.md`.
+- **Text-message retention**: finished texts are deleted after 90 days (see "Retention of text-message records" under Text messages above).
+- **Wording**: the request card, People you look out for, the landing page and the onboarding slides say companion alerts come "in Medify and by text message"; Number confirmed says reminders and alerts about people you look out for are texted to the number.
 
 ## 6. Tests
 

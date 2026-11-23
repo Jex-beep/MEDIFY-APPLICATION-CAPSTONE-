@@ -17,7 +17,7 @@ export const ACCOUNT_ERROR_MESSAGES = {
   smsFailed: 'Medify could not send a code to that number. Check the number and try again.',
   samePassword: 'Choose a new password that is different from your current one.',
   weakPassword: AUTH_ERROR_MESSAGES.WEAK_PASSWORD.title,
-  smsRequired: 'Changing your password needs a code by SMS, which this version cannot send yet.',
+  smsRequired: 'For your safety, sign out, then use "Forgot password?" on the Log in screen to set a new password.',
   reauthRequired: 'Please enter your password again to confirm.',
   rateLimited: AUTH_ERROR_MESSAGES.RATE_LIMITED.title,
   stateChanged: "Your account's status changed. Refresh and try again.",

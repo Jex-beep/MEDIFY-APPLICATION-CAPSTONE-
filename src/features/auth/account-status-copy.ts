@@ -1,4 +1,5 @@
 import type { AccountProfile } from '@/data/auth/auth-repository';
+import { keepUntilText } from '@/domain/account-copy';
 import { formatShortDate } from '@/lib/dates';
 
 /** Copy for a suspended account (145 / 169, plan D13). Null while the account is active. */
@@ -12,11 +13,18 @@ export interface StatusCopy {
 
 export function statusCopy(profile: AccountProfile | null): StatusCopy | null {
   if (profile?.state === 'deactivated') {
+    // The purge date (it-16 D9): the day the 30-day warning gives, or before any warning the
+    // earliest it could give. Without it, the dateless wording.
+    const date = keepUntilText(profile.keepUntil);
     return {
       kind: 'deactivated',
       title: 'Reactivate your account?',
-      body: "Your account is deactivated. Reactivate it to start your reminders and any companion alerts again.",
-      banner: "Your account is deactivated, so reminders and companion alerts are off.",
+      body: date
+        ? `Your account is deactivated. If it stays deactivated, it and all its records will be permanently deleted after ${date}. Reactivate it to keep it and to start your reminders and any companion alerts again.`
+        : 'Your account is deactivated. Reactivate it to start your reminders and any companion alerts again.',
+      banner: date
+        ? `Your account is deactivated, so reminders and companion alerts are off. It will be permanently deleted after ${date} unless you reactivate it.`
+        : 'Your account is deactivated, so reminders and companion alerts are off.',
       action: 'Reactivate account',
     };
   }

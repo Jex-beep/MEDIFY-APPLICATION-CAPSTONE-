@@ -16,6 +16,12 @@ export interface AccountProfile {
   isAdmin: boolean;
   /** IANA zone the server schedules doses in (it-8 D1), or null when unknown. */
   timezone: string | null;
+  /**
+   * Deactivated accounts only (it-16 D9): the calendar day ("yyyy-mm-dd", the account's time
+   * zone) after which the account may be permanently deleted, as the 30-day warning states it.
+   * Null (or absent) when there is no such day or it could not be read.
+   */
+  keepUntil?: string | null;
 }
 
 export type AuthErrorCode =

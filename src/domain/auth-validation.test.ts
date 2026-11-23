@@ -1,4 +1,11 @@
-import { AUTH_MESSAGES, validateCode, validateSignIn, validateSignUp } from './auth-validation';
+import {
+  AUTH_MESSAGES,
+  validateCode,
+  validateNewPassword,
+  validatePhone,
+  validateSignIn,
+  validateSignUp,
+} from './auth-validation';
 
 describe('auth validation (plan D13)', () => {
   it('sign in: phone and password', () => {
@@ -36,5 +43,14 @@ describe('auth validation (plan D13)', () => {
     expect(validateCode('123456')).toEqual({});
     expect(validateCode('12345')).toEqual({ code: AUTH_MESSAGES.code });
     expect(validateCode('12345a')).toEqual({ code: AUTH_MESSAGES.code });
+  });
+
+  it('reset: the number alone, then the sign-up password rule (it-16 D8)', () => {
+    expect(validatePhone('')).toEqual({ phone: AUTH_MESSAGES.phoneEmpty });
+    expect(validatePhone('12345')).toEqual({ phone: AUTH_MESSAGES.phoneInvalid });
+    expect(validatePhone('0917 000 0013')).toEqual({});
+    expect(validateNewPassword('short')).toEqual({ password: AUTH_MESSAGES.passwordShort });
+    expect(validateNewPassword('x'.repeat(73))).toEqual({ password: AUTH_MESSAGES.passwordLong });
+    expect(validateNewPassword('a-new-password')).toEqual({});
   });
 });

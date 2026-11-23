@@ -51,6 +51,9 @@ describe('account errors (it-7 D8)', () => {
     expect(accountErrorFromAuth({ code: 'reauthentication_needed' }, 'password').message).toBe(
       ACCOUNT_ERROR_MESSAGES.smsRequired,
     );
+    expect(ACCOUNT_ERROR_MESSAGES.smsRequired).toBe(
+      'For your safety, sign out, then use "Forgot password?" on the Log in screen to set a new password.',
+    );
     expect(accountErrorFromAuth({ code: 'over_request_rate_limit' }, 'delete').code).toBe('RATE_LIMITED');
     expect(accountErrorFromAuth({ code: 'user_banned' }, 'delete').code).toBe('ADMIN_DEACTIVATED');
     expect(accountErrorFromAuth({ name: 'AuthRetryableFetchError', status: 0 }, 'delete').code).toBe('NETWORK');

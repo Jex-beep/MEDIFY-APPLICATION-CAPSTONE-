@@ -1,4 +1,5 @@
 import type { AuthRepository } from './auth/auth-repository';
+import type { PasswordResetRepository } from './auth/password-reset-repository';
 import type { OfflineHandle } from './offline/offline-sync';
 import type { Repositories } from './repository';
 import type { Hub } from './supabase/realtime-hub';
@@ -7,6 +8,8 @@ import type { Hub } from './supabase/realtime-hub';
 export interface Backend {
   repositories: Repositories;
   auth: AuthRepository;
+  /** "Forgot password?" (it-16 D1): runs beside the session, never on it. */
+  passwordReset: PasswordResetRepository;
   realtime: Hub;
   /** Clears per-session state (the top-up memo) after sign-out. */
   onSignedOut(): void;

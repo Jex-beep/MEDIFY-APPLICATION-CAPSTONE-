@@ -43,6 +43,8 @@ const backend: Backend = mock ?? supabaseBackend();
 /** App-wide data access. */
 export const repositories = backend.repositories;
 export const authRepository = backend.auth;
+/** "Forgot password?" (it-16 D1). */
+export const passwordResetRepository = backend.passwordReset;
 /** Realtime reload signals (a no-op hub in mock mode). */
 export const realtime = backend.realtime;
 export const sessionHooks = { onSignedOut: backend.onSignedOut, autoRefresh: backend.autoRefresh };

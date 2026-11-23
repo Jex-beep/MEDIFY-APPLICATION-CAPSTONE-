@@ -41,5 +41,13 @@ export function createSmsRepository(env) {
         p_now: now.toISOString(),
       })
     },
+
+    /**
+     * Deletes up to `limit` finished texts older than system_timing.sms_ledger_days (it-16 D4).
+     * Returns how many were deleted.
+     */
+    async purgeOldSmsMessages(now, limit) {
+      return call('purge_old_sms_messages', { p_now: now.toISOString(), p_limit: limit })
+    },
   }
 }

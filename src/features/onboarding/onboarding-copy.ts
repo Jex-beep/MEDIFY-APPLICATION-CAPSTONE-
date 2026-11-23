@@ -1,6 +1,6 @@
 /**
- * The three first-launch slides (168, it-8 D11). Rewritten (C59): Medify sends no texts and no
- * push reminders, so the slides promise neither.
+ * The three first-launch slides (168, it-8 D11). Rewritten (C59) to promise no reminders; the
+ * companion slide says alerts are also texted (it-16 D7).
  */
 export type SlideArt = 'schedule' | 'companion' | 'confirm';
 
@@ -18,7 +18,7 @@ export const SLIDES: readonly Slide[] = [
   },
   {
     title: 'Stay connected',
-    body: "Pair with a family member or someone you trust. If a dose isn't confirmed in time, they see an alert in Medify, so you're not on your own.",
+    body: "Pair with a family member or someone you trust. If a dose isn't confirmed in time, they get an alert in Medify and by text message, so you're not on your own.",
     art: 'companion',
   },
   {

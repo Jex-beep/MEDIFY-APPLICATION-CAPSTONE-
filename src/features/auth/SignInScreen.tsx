@@ -1,11 +1,10 @@
-import { Link, router } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { CheckboxRow } from '@/components/ui/CheckboxRow';
-import { Dialog } from '@/components/ui/Dialog';
 import { NoticeBox } from '@/components/ui/NoticeBox';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { TextField } from '@/components/ui/TextField';
@@ -18,6 +17,7 @@ import { spacing, touch } from '@/theme';
 
 import { AuthErrorBox } from './AuthErrorBox';
 import { AuthLayout } from './AuthLayout';
+import { RESET_DONE_NOTICE, RESET_DONE_PARAM } from './forgot-password/reset-done';
 import { PasswordField } from './PasswordField';
 import { useAuth } from './use-auth';
 
@@ -26,13 +26,13 @@ const isWeb = Platform.OS === 'web';
 /** Log in (144 / 169). Errors show above the fields and are announced (D13). */
 export function SignInScreen() {
   const auth = useAuth();
+  const { reset } = useLocalSearchParams<{ reset?: string }>();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [isRemembered, setIsRemembered] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [authError, setAuthError] = useState<AuthMessage | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const [isForgotOpen, setIsForgotOpen] = useState(false);
   const isSubmitting = useRef(false);
 
   const submit = async () => {
@@ -80,6 +80,11 @@ export function SignInScreen() {
           </NoticeBox>
         </View>
       )}
+      {reset === RESET_DONE_PARAM && !authError && (
+        <View role="status" accessibilityLiveRegion="polite">
+          <NoticeBox tone="taken">{RESET_DONE_NOTICE}</NoticeBox>
+        </View>
+      )}
       {authError && <AuthErrorBox message={authError} />}
       <TextField
         label="Mobile number"
@@ -105,7 +110,7 @@ export function SignInScreen() {
             <CheckboxRow label="Remember me" isChecked={isRemembered} onChange={setIsRemembered} />
           </View>
         )}
-        <Button variant="ghost" label="Forgot password?" onPress={() => setIsForgotOpen(true)} />
+        <Button variant="ghost" label="Forgot password?" onPress={() => router.push('/forgot-password')} />
       </View>
       <Button label="Sign in" onPress={submit} isBusy={isBusy} />
       <View style={styles.footer}>
@@ -125,15 +130,6 @@ export function SignInScreen() {
           </PressableScale>
         </Link>
       )}
-      <Dialog
-        isVisible={isForgotOpen}
-        onClose={() => setIsForgotOpen(false)}
-        title="Forgot password?"
-        actions={<Button label="OK" onPress={() => setIsForgotOpen(false)} />}>
-        <AppText style={styles.centre}>
-          Resetting your password by SMS arrives in the next version of Medify.
-        </AppText>
-      </Dialog>
     </AuthLayout>
   );
 }
@@ -142,6 +138,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.sm },
   flex: { flex: 1, minWidth: 160 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
-  centre: { textAlign: 'center' },
   about: { alignSelf: 'center', minHeight: touch.min, justifyContent: 'center', paddingHorizontal: spacing.md },
 });

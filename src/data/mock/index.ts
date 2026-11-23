@@ -8,6 +8,7 @@ import {
   MockAuthRepository,
   MockAuthStore,
 } from '../auth/mock-auth-repository';
+import { MockPasswordResetRepository } from '../auth/mock-password-reset-repository';
 import { UNSUPPORTED_OFFLINE } from '../offline/offline-sync';
 import { createLocalHub } from '../supabase/realtime-hub';
 import type { Backend } from '../backend';
@@ -71,6 +72,7 @@ export function createMockBackend(initialScenario: ScenarioName): Backend & Mock
   return {
     repositories: { account, admin, asNeeded, doses, medicines, companions, notices, supply, record, clock },
     auth: new MockAuthRepository(authStore),
+    passwordReset: new MockPasswordResetRepository(),
     realtime: hub,
     onSignedOut: () => {},
     autoRefresh: { start: () => {}, stop: () => {} },

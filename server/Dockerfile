@@ -9,7 +9,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # src/ runs the scheduler; scripts/ holds the participant erasure command
-# (docs/dev/participant-erasure.md), run with `docker compose exec server node scripts/erase-account.js`.
+# (docs/dev/participant-erasure.md), run with `docker compose exec server node scripts/erase-account.js`,
+# and the study extract (docs/dev/study-extract.md), `node scripts/study-extract.js`.
 COPY src ./src
 COPY scripts ./scripts
 

@@ -8,6 +8,9 @@ export const TOP_UP_INTERVAL_MS = 60 * 60 * 1000
 /** Due account deletions are purged at most this often (it-7 D7, FR-05). */
 export const PURGE_INTERVAL_MS = 60 * 60 * 1000
 
+/** Finished text-message records are cleaned up at most this often (it-16 D4). */
+export const SMS_LEDGER_INTERVAL_MS = 60 * 60 * 1000
+
 /** The weekly missed-dose reports are looked for at most this often (it-14 D6, FR-39i). */
 export const REPORT_INTERVAL_MS = 15 * 60 * 1000
 
@@ -33,6 +36,7 @@ export function createScheduler({
   purgeWarner,
   smsDispatcher,
   missedReporter,
+  smsLedgerCleaner,
   logger = console,
   clock = () => new Date(),
 }) {
@@ -42,6 +46,7 @@ export function createScheduler({
   let lastTopUpAt = null
   let lastPurgeAt = null
   let lastReportAt = null
+  let lastLedgerAt = null
 
   /**
    * Keeps every active account's doses materialised to the horizon, so a user
@@ -123,6 +128,24 @@ export function createScheduler({
     }
   }
 
+  /**
+   * Deletes finished text-message records past their retention (it-16 D4). Not time-critical:
+   * at most hourly, after the account purge. A failure is logged, never thrown, and retried
+   * on the next pass.
+   */
+  async function cleanSmsLedgerIfDue(now) {
+    if (!smsLedgerCleaner) return null
+    if (lastLedgerAt && now.getTime() - lastLedgerAt.getTime() < SMS_LEDGER_INTERVAL_MS) return null
+    try {
+      const result = await smsLedgerCleaner.run(now)
+      lastLedgerAt = now
+      return result
+    } catch (error) {
+      logger.error(`[scheduler] text record clean-up failed: ${error.message}`)
+      return { deleted: 0, failed: 1 }
+    }
+  }
+
   async function dispatchLowStock(now) {
     if (!lowStockDispatcher) return { sent: 0, deferred: 0, failed: 0 }
     try {
@@ -169,6 +192,7 @@ export function createScheduler({
 
       // Deletions are not time-critical to the minute: after low stock, before the top-up.
       const retention = await purgeIfDue(startedAt)
+      const smsLedger = await cleanSmsLedgerIfDue(startedAt)
 
       // After the time-critical work, so a slow top-up never delays an alert.
       const toppedUp = await topUpIfDue(startedAt)
@@ -185,6 +209,7 @@ export function createScheduler({
         missedReports,
         purges: retention?.purges ?? null,
         purgeWarnings: retention?.purgeWarnings ?? null,
+        smsLedger,
         missed,
         toppedUp,
       }

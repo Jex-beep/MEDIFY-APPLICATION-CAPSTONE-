@@ -51,8 +51,8 @@ export function PeopleScreen() {
           People you look out for
         </AppText>
         <NoticeBox tone="info">
-          You&apos;re alerted in Medify when one of their doses isn&apos;t confirmed in time. You can view their
-          medicines, schedule and today&apos;s doses, but not change them.
+          You&apos;re alerted in Medify and by text message when one of their doses isn&apos;t confirmed in
+          time. You can view their medicines, schedule and dose record, but not change them.
         </NoticeBox>
         <Button variant="secondary" label={alertsLabel} onPress={() => router.push('/companions/alerts')} style={styles.alerts} />
         {banner && <Banner key={banner} message={banner} onDismiss={() => setBanner(null)} />}

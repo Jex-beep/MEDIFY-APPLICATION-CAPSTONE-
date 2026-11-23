@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import type { Result } from '@/data/types';
 import type { AuthErrorCode, AuthSession } from '@/data/auth/auth-repository';
@@ -6,7 +7,11 @@ import type { AuthErrorCode, AuthSession } from '@/data/auth/auth-repository';
 import { SignInScreen } from './SignInScreen';
 import { AuthContext, type AuthContextValue } from './use-auth';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+  Link: ({ children }: { children: unknown }) => children,
+}));
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
@@ -38,6 +43,10 @@ async function renderWith(signIn: SignIn, extra: Partial<AuthContextValue> = {})
 const fail = (code: AuthErrorCode): Result<AuthSession, AuthErrorCode> => ({ ok: false, error: { code, message: code } });
 
 describe('SignInScreen (plan D13)', () => {
+  beforeEach(() => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({});
+  });
+
   it('an empty submit shows field errors and makes no call', async () => {
     const signIn = jest.fn();
     await renderWith(signIn);
@@ -74,6 +83,26 @@ describe('SignInScreen (plan D13)', () => {
     expect(clearSignedOutNotice).toHaveBeenCalledTimes(1);
   });
 
+  it('"Forgot password?" opens the reset screen (it-16 D8)', async () => {
+    await renderWith(jest.fn());
+    await fireEvent.press(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(router.push).toHaveBeenCalledWith('/forgot-password');
+    expect(screen.queryByText(/next version/)).toBeNull();
+  });
+
+  it('shows "Your password was changed" after a reset whose sign-in failed', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ reset: 'done' });
+    await renderWith(jest.fn());
+    expect(screen.getByText('Your password was changed. Sign in with your new password.')).toBeTruthy();
+  });
+
+  it('shows no reset banner for any other value', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ reset: 'x' });
+    await renderWith(jest.fn());
+    expect(screen.queryByText(/Your password was changed/)).toBeNull();
+  });
+
+  // Last: its two overlapping presses leave the renderer unusable for a later test.
   it('a double tap makes one call', async () => {
     const answer: Result<AuthSession, AuthErrorCode> = { ok: true, data: { userId: 'u' } };
     // The request takes a moment, so both taps land before it answers.

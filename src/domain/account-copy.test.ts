@@ -1,5 +1,6 @@
 import {
   ACCOUNT_COPY,
+  deactivatedStatusText,
   DEACTIVATED_PURGE_SENTENCE,
   DELETION_DAYS,
   deletionStatusText,
@@ -10,6 +11,15 @@ import {
 } from './account-copy';
 
 describe('account copy (it-7 D5)', () => {
+  it('names the purge date on the deactivated card when known (it-16 D9)', () => {
+    expect(deactivatedStatusText('2027-12-14')).toBe(
+      "Your account is deactivated, so reminders and your companion's alerts are off. It will be permanently deleted after 14 December 2027 unless you reactivate it.",
+    );
+    expect(deactivatedStatusText(null)).toBe(ACCOUNT_COPY.statusDeactivated);
+    expect(deactivatedStatusText(undefined)).toBe(ACCOUNT_COPY.statusDeactivated);
+    expect(deactivatedStatusText('2027-13-01')).toBe(ACCOUNT_COPY.statusDeactivated);
+  });
+
   it('formats the due date like 15 Dec 2026', () => {
     expect(formatDueDate(new Date(2026, 11, 15, 9, 30))).toBe('15 Dec 2026');
     expect(deletionStatusText(new Date(2026, 11, 15))).toBe('Your account is set to be deleted on 15 Dec 2026.');

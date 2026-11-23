@@ -14,8 +14,9 @@ const ICON = 28;
 const BADGE = 56;
 
 /**
- * Number confirmed (147 / 170). [SIGN-OFF, safety] the mockup's "Reminders and companion alerts
- * will be sent by SMS" is dropped: SMS sending is not built, so the claim would be false.
+ * Number confirmed (147 / 170). The mockup's "Reminders and companion alerts will be sent by SMS
+ * to ..." is reworded (C103): a person's own missed doses alert their companion, not them, so the
+ * line names what this number gets. It describes the system as deployed (C104, [SIGN-OFF]).
  */
 export function NumberConfirmedScreen() {
   const auth = useAuth();
@@ -38,6 +39,11 @@ export function NumberConfirmedScreen() {
       <AppText style={styles.centre}>
         Your account is ready{name ? `, ${name}` : ''}.{numberText}
       </AppText>
+      {phone && (
+        <AppText style={styles.centre}>
+          Dose reminders will be texted to this number, and so will alerts about anyone you agree to look out for.
+        </AppText>
+      )}
       {auth.sessionWarning && (
         <View role="status" accessibilityLiveRegion="polite">
           <NoticeBox tone="late">{auth.sessionWarning}</NoticeBox>

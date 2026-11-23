@@ -7,6 +7,7 @@ import { createPromptDispatcher } from './promptDispatcher.js'
 import { createPurgeWarner } from './purgeWarner.js'
 import { createScheduler } from './scheduler.js'
 import { createSmsDispatcher } from './smsDispatcher.js'
+import { createSmsLedgerCleaner } from './smsLedgerCleaner.js'
 import { createTimingLoader } from './config/timing.js'
 import { readEnv } from './config/env.js'
 import { createReportRepository } from './db/reportRepository.js'
@@ -34,6 +35,7 @@ async function main() {
   const sms = createSmsGateway(env.smsDriver, { countsAsSent: env.smsLogCountsAsSent })
   const retentionRepo = { ...repo, ...createRetentionRepository(env) }
   const reportRepo = { ...repo, ...createReportRepository(env) }
+  const smsRepo = createSmsRepository(env)
 
   const timingLoader = createTimingLoader(() => repo.readTimingRow(), {
     onError: (error) =>
@@ -49,7 +51,8 @@ async function main() {
     lowStockDispatcher: createLowStockDispatcher({ repo, transport, timing }),
     accountPurger: createAccountPurger({ repo: retentionRepo }),
     purgeWarner: createPurgeWarner({ repo: retentionRepo, sms }),
-    smsDispatcher: createSmsDispatcher({ repo: createSmsRepository(env), sms }),
+    smsDispatcher: createSmsDispatcher({ repo: smsRepo, sms }),
+    smsLedgerCleaner: createSmsLedgerCleaner({ repo: smsRepo }),
     missedReporter: createMissedReporter({ repo: reportRepo, transport }),
   })
 

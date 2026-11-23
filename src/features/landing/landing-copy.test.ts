@@ -10,10 +10,13 @@ describe('landing copy (it-8 D10, C61)', () => {
     },
   );
 
-  it('mentions text messages only to say they are not available yet', () => {
+  it('mentions text messages only as the second way a companion alert arrives (it-16 D7)', () => {
     const mentions = text.filter((line) => /text.message/i.test(line));
-    expect(mentions).toHaveLength(1);
-    expect(mentions[0]).toContain('Text-message alerts are not available yet.');
+    expect(mentions).toEqual([
+      "If a dose isn't confirmed in time, the companion you chose gets an alert in Medify and by text message that names the medicine.",
+      "If it isn't confirmed in time, your companion gets an alert in Medify and by text message.",
+    ]);
+    text.forEach((line) => expect(line).not.toMatch(/not available yet/));
   });
 
   it('has six features and a copyright from the clock year', () => {

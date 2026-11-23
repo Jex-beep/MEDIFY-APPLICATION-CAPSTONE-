@@ -59,12 +59,13 @@ describe('OnboardingScreen (168, it-8 D11)', () => {
     expect(router.replace).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('promises no texts or reminders (C59)', () => {
+  it('promises no reminders, and texts only as companion alerts (C59, it-16 D7)', () => {
     SLIDES.forEach((slide) => {
       const text = `${slide.title} ${slide.body}`;
-      expect(text).not.toMatch(/\btext\b/i);
       expect(text).not.toMatch(/SMS/);
-      expect(text).not.toMatch(/reminder when/i);
+      expect(text).not.toMatch(/reminder/i);
+      const texts = text.match(/\btext\b/gi) ?? [];
+      if (texts.length > 0) expect(text).toContain('an alert in Medify and by text message');
     });
   });
 });

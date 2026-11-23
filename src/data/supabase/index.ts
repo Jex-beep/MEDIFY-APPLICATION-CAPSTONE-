@@ -9,6 +9,7 @@ import { SupabaseAccountRepository } from '../account/supabase-account-repositor
 import { SupabaseAdminRepository } from '../admin/supabase-admin-repository';
 import { createAdminGateway } from '../admin/supabase-admin-gateway';
 import { SupabaseAuthRepository } from '../auth/supabase-auth-repository';
+import { SupabasePasswordResetRepository } from '../auth/supabase-password-reset-repository';
 import { systemClock, type Backend } from '../backend';
 import { createOfflineLayer, type OfflineLayer } from '../offline/create-offline';
 import { UNSUPPORTED_OFFLINE } from '../offline/offline-sync';
@@ -57,6 +58,7 @@ export function createSupabaseBackend(source: DataSource): Backend {
   return {
     repositories: { account, admin, asNeeded, doses, medicines, companions, notices, supply, record, clock: systemClock },
     auth: new SupabaseAuthRepository(client),
+    passwordReset: new SupabasePasswordResetRepository(() => reauthClient(source)),
     realtime: hub,
     onSignedOut: () => inner.resetSession(),
     autoRefresh: {

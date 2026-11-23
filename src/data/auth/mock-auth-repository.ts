@@ -103,10 +103,10 @@ export class MockAuthRepository implements AuthRepository {
   }
 
   async reactivate() {
-    return { ok: true as const, data: this.store.update({ state: 'active', deletionDueAt: null }) };
+    return { ok: true as const, data: this.store.update({ state: 'active', deletionDueAt: null, keepUntil: null }) };
   }
 
   async cancelDeletion() {
-    return { ok: true as const, data: this.store.update({ state: 'active', deletionDueAt: null }) };
+    return { ok: true as const, data: this.store.update({ state: 'active', deletionDueAt: null, keepUntil: null }) };
   }
 }

@@ -56,3 +56,16 @@ describe('the text message RPCs (it-13 D4, D6)', () => {
       .rejects.toThrow('down')
   })
 })
+
+describe('the text-message record clean-up RPC (it-16 D4)', () => {
+  test('purgeOldSmsMessages passes the run time and the batch size and returns the count', async () => {
+    const repo = repoWith({ data: 7, error: null })
+    expect(await repo.purgeOldSmsMessages(NOW, 1000)).toBe(7)
+    expect(calls).toEqual([['purge_old_sms_messages', { p_now: '2026-11-20T02:00:00.000Z', p_limit: 1000 }]])
+  })
+
+  test('a database error is thrown', async () => {
+    const repo = repoWith({ data: null, error: new Error('down') })
+    await expect(repo.purgeOldSmsMessages(NOW, 10)).rejects.toThrow('down')
+  })
+})

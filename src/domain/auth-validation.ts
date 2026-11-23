@@ -54,6 +54,16 @@ export function validateSignUp(input: { name: string; phone: string; password: s
   ]);
 }
 
+/** "Forgot password?" step 1 (it-16 D8): the number only. */
+export function validatePhone(phone: string): FieldErrors {
+  return compact([['phone', phoneError(phone)]]);
+}
+
+/** "Forgot password?" step 3 (it-16 D8): the sign-up password rule. */
+export function validateNewPassword(password: string): FieldErrors {
+  return compact([['password', newPasswordError(password)]]);
+}
+
 export function validateCode(code: string): FieldErrors {
   return /^\d{6}$/.test(code) ? {} : { code: AUTH_MESSAGES.code };
 }

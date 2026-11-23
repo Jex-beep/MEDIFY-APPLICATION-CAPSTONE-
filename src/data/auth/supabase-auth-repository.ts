@@ -1,6 +1,7 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 
 import { normalizePhMobile } from '@/lib/phone';
+import { keepUntilFrom } from '@/domain/keep-until';
 import { setRememberMe } from '@/lib/supabase/session-storage';
 
 import type { Result } from '../types';
@@ -137,7 +138,18 @@ export class SupabaseAuthRepository implements AuthRepository {
     ]);
     if (profile.error || status.error || admin.error) throw new Error('Could not load the account.');
     if (!profile.data || !status.data) throw new Error('The account could not be found.');
-    return profileFrom(profile.data, status.data, auth.session?.user.phone, admin.data !== null);
+    const keepUntil = status.data.state === 'deactivated' ? await this.readKeepUntil() : null;
+    return profileFrom(profile.data, status.data, auth.session?.user.phone, admin.data !== null, keepUntil);
+  }
+
+  /** The purge date for the reactivation prompt (it-16 D9). Optional: any failure is no date. */
+  private async readKeepUntil(): Promise<string | null> {
+    try {
+      const { data, error } = await this.client.rpc('my_deactivated_keep_until');
+      return error ? null : keepUntilFrom(data);
+    } catch {
+      return null;
+    }
   }
 
   reactivate(): Promise<AuthResult<AccountProfile>> {
@@ -175,6 +187,7 @@ export function profileFrom(
   status: { state: string; deletion_due_at: string | null },
   sessionPhone: string | undefined,
   isAdmin = false,
+  keepUntil: unknown = null,
 ): AccountProfile {
   const state = STATES[status.state];
   if (!state) throw new Error('Unknown account state.');
@@ -189,5 +202,6 @@ export function profileFrom(
     email: typeof profile.email === 'string' && profile.email !== '' ? profile.email : null,
     isAdmin: isAdmin === true,
     timezone: typeof profile.timezone === 'string' && profile.timezone.trim() !== '' ? profile.timezone : null,
+    keepUntil: state === 'deactivated' ? keepUntilFrom(keepUntil) : null,
   };
 }

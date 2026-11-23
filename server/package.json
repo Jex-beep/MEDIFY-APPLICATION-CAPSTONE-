@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "erase-account": "node scripts/erase-account.js"
+    "erase-account": "node scripts/erase-account.js",
+    "study-extract": "node scripts/study-extract.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",

@@ -1,6 +1,7 @@
 /**
  * Every string on the web landing page (143, it-8 D10), kept here so it can be checked: no
- * claims Medify cannot keep (no text messages, store listings or compliance badges).
+ * claims Medify cannot keep (no store listings or compliance badges). Companion alerts are also
+ * texted (it-16 D7), described as deployed like the "Before you accept" text.
  */
 
 export const PAGE_TITLE = 'Medify — medication tracking with companion alerts';
@@ -32,7 +33,7 @@ export const FEATURES = [
   },
   {
     title: 'Companion alerts',
-    body: "If a dose isn't confirmed in time, the companion you chose sees an alert in Medify that names the medicine. Text-message alerts are not available yet.",
+    body: "If a dose isn't confirmed in time, the companion you chose gets an alert in Medify and by text message that names the medicine.",
   },
   {
     title: 'Calendar file',
@@ -57,7 +58,7 @@ export const HOW_STEPS = [
   'You add your medicines and times.',
   'You invite a companion, and they accept.',
   'When a dose is due, you confirm it on Today.',
-  "If it isn't confirmed in time, your companion sees an alert in Medify.",
+  "If it isn't confirmed in time, your companion gets an alert in Medify and by text message.",
 ] as const;
 
 export const PROBLEM_HEADING = 'Missed doses are not only about forgetting.';
