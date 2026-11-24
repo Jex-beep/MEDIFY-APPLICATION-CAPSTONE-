@@ -81,6 +81,25 @@ describe('requestCode (it-16 D1, D2)', () => {
     },
   );
 
+  test.each([
+    [{ status: 500, message: 'Unexpected status code returned from hook: 500' }],
+    [{ status: 500, code: 'unexpected_failure', message: 'The code could not be sent.' }],
+    [{ status: 500, message: 'Service currently unavailable due to hook' }],
+    [{ status: 422, code: 'hook_timeout', message: 'Failed to reach hook within maximum time' }],
+    [{ status: 422, code: 'hook_timeout_after_retry', message: 'Failed to reach hook after maximum retries' }],
+  ])('answers ok when the send-SMS hook fails (%o), like sms_send_failed (it-17 D7)', async (otpError) => {
+    // Unknown numbers never reach the hook, so a failed send must look like any other answer.
+    const { repo } = repoWith({ otpError });
+    await expect(repo.requestCode(PHONE)).resolves.toEqual({ ok: true, data: null });
+  });
+
+  test('still reports a refused request and an unreachable service', async () => {
+    const refused = await repoWith({ otpError: { status: 400, code: 'validation_failed' } }).repo.requestCode(PHONE);
+    expect(refused).toMatchObject({ ok: false, error: { code: 'UNKNOWN' } });
+    const down = { name: 'AuthRetryableFetchError', status: 503, message: 'Service Unavailable' };
+    expect(await repoWith({ otpError: down }).repo.requestCode(PHONE)).toMatchObject({ ok: false, error: { code: 'NETWORK' } });
+  });
+
   test('reports a rate limit and a lost connection', async () => {
     const limited = await repoWith({ otpError: { code: 'over_sms_send_rate_limit' } }).repo.requestCode(PHONE);
     expect(limited).toMatchObject({ ok: false, error: { code: 'RATE_LIMITED' } });

@@ -5,13 +5,20 @@ import express from 'express'
  *
  * The backend platform already provides authenticated data access, so this
  * server is not a general API. It exists to run a scheduled process, and it
- * exposes only the few endpoints that process needs: a health check, and the
- * controlled trigger used during the evaluation described in Chapter 3.
+ * exposes only the few endpoints that process needs: a health check, the
+ * controlled trigger used during the evaluation described in Chapter 3, and, when
+ * SEND_SMS_HOOK_SECRET is set, the hook through which the hosted auth service has its
+ * verification codes texted (it-17 D5).
  */
-export function createApp({ scheduler, logger = console }) {
+export function createApp({ scheduler, smsHook = null, logger = console }) {
   const app = express()
-  app.use(express.json({ limit: '16kb' }))
   app.disable('x-powered-by')
+
+  // Before the JSON parser: the signature is checked on the exact bytes that were sent.
+  if (smsHook) {
+    app.post('/hooks/send-sms', express.raw({ type: () => true, limit: '64kb' }), smsHook)
+  }
+  app.use(express.json({ limit: '16kb' }))
 
   /** Liveness, plus enough detail to see a stalled or failing sweep. */
   app.get('/health', (_req, res) => {
@@ -53,6 +60,13 @@ export function createApp({ scheduler, logger = console }) {
   })
 
   app.use((_req, res) => res.status(404).json({ ok: false, error: 'Not found.' }))
+
+  // A body too large or unreadable: answered in JSON, without echoing anything that was sent.
+  app.use((error, _req, res, _next) => {
+    const status = Number(error?.status ?? error?.statusCode)
+    const code = status >= 400 && status < 500 ? status : 500
+    res.status(code).json({ ok: false, error: code === 500 ? 'Server error.' : 'Request refused.' })
+  })
 
   return app
 }

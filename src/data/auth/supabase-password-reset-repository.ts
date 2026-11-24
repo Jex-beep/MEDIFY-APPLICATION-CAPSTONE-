@@ -13,7 +13,21 @@ import type { PasswordResetRepository, ResetResult } from './password-reset-repo
  * loses it. The new password is sent only to the sign-in service (`updateUser`); this class
  * never calls a database function. Never logs a number, a code or a password.
  */
-const NO_ACCOUNT_ANSWERS = new Set(['otp_disabled', 'user_not_found', 'sms_send_failed', 'user_banned']);
+const NO_ACCOUNT_ANSWERS = new Set([
+  'otp_disabled',
+  'user_not_found',
+  'sms_send_failed',
+  'user_banned',
+  // it-17 D7: the send-SMS hook timed out. Unknown numbers never reach the hook.
+  'hook_timeout',
+  'hook_timeout_after_retry',
+]);
+
+/** it-17 D7: the auth service answers 500 when the send-SMS hook could not text the code. */
+function isFailedHookSend(error: unknown): boolean {
+  const { status, name } = error as { status?: unknown; name?: unknown };
+  return status === 500 && name !== 'AuthRetryableFetchError';
+}
 const CODE = /^\d{6}$/;
 
 const ok = <T>(data: T): ResetResult<T> => ({ ok: true, data });
@@ -34,9 +48,11 @@ export class SupabasePasswordResetRepository implements PasswordResetRepository 
     try {
       const { error } = await this.client().auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: false } });
       if (!error) return ok(null);
-      // C106: an unknown number, a failed send and a banned account all look like a sent code.
+      // C106: an unknown number, a failed send (by the provider or the it-17 hook) and a banned
+      // account all look like a sent code.
       const raw = (error as { code?: unknown }).code;
       if (typeof raw === 'string' && NO_ACCOUNT_ANSWERS.has(raw)) return ok(null);
+      if (isFailedHookSend(error)) return ok(null);
       return resetError(resetErrorCode(error), 'request');
     } catch (error) {
       return resetError(resetErrorCode(error), 'request');

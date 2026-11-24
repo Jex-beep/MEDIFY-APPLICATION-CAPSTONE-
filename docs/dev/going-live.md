@@ -13,7 +13,12 @@ Never put a secret in the repository, in `app.json`, in `eas.json` or in any `EX
 **Create**
 
 - A Supabase project in the Singapore region (closest to the Philippines). Note its URL, its anon (publishable) key and its service-role key.
-- Phone sign-in: Authentication → Providers → Phone, with an SMS provider for the verification codes. Until the FR-01 codes go through Medify's own SMS module (deferred), this is the provider the hosted platform supports.
+- Phone sign-in: Authentication → Providers → Phone. Turn the phone provider on; it still has to be enabled even though Medify, not a provider, sends the texts.
+- The verification codes (sign-up, a new number, a password reset) are texted by Medify's own server through Semaphore, as the paper says (p. 96 Table 4). The hosted service has no Semaphore provider, so it uses its "Send SMS" hook instead: when it needs to text a code, it makes the code and calls our server, which texts it. Set it up in Authentication → Hooks → Send SMS:
+  - type **HTTPS**, URL `https://<API_DOMAIN>/hooks/send-sms` (the server's address, see `deploy/Caddyfile`);
+  - press "Generate secret" and copy the secret (it starts with `v1,whsec_`) into the server's `SEND_SMS_HOOK_SECRET` (table below). It is a password: it goes in those two places only.
+  - Turn the hook on only once the server runs with that secret and `SMS_DRIVER=semaphore` (its start-up line then says "send-SMS hook on at /hooks/send-sms"). Before that, no code can be sent and nobody can sign up.
+  - Codes go through Semaphore's code route (2 credits per text), whatever `SEMAPHORE_ROUTE` says. The text reads: "Medify: your code is 123456. Do not share it with anyone. Medify staff will never ask for it."
 
 **Fill**
 
@@ -24,13 +29,14 @@ Never put a secret in the repository, in `app.json`, in `eas.json` or in any `EX
 | | `EXPO_PUBLIC_DATA_SOURCE` | `supabase` |
 | The server's environment | `SUPABASE_URL` | the project URL |
 | | `SUPABASE_SERVICE_ROLE_KEY` | the service-role key (server only, never in the app) |
+| | `SEND_SMS_HOOK_SECRET` | the hook secret from "Generate secret" (server only). To change it, put the new one after the old one with a space between, switch the hook to the new one, then remove the old one |
 
 **Do**
 
 1. `npx supabase link --project-ref <ref>`, then `npx supabase db push` to apply every migration in `supabase/migrations/` in order.
 2. Run the verification files in `supabase/tests/` against a copy of the project (they create and remove test rows), never against the live one with real people's data.
 3. Do **not** load `supabase/seed.sql`: it creates the demo accounts with a shared password.
-4. Check that `[auth.sms.test_otp]` and the dummy `[auth.sms.twilio]` block in `supabase/config.toml` are local only: they must not be copied into the hosted project's settings.
+4. Check that `[auth.sms.test_otp]` and the dummy `[auth.sms.twilio]` block in `supabase/config.toml` are local only: they must not be copied into the hosted project's settings. The test numbers answer with a fixed code and never reach the hook, so a test number left in the hosted project would let anyone sign up as it without a phone.
 5. Turn on point-in-time recovery or daily backups.
 
 ---
@@ -49,21 +55,27 @@ Texts carry the due-dose prompts (FR-27), the companion alerts and escalations (
 | Setting | Value |
 |---|---|
 | `SMS_DRIVER` | `semaphore` |
-| `SEMAPHORE_API_KEY` *(new)* | the API key |
-| `SEMAPHORE_SENDER_NAME` *(new)* | the approved sender name |
+| `SEMAPHORE_API_KEY` | the API key. Without it the server refuses to start and names only this setting |
+| `SEMAPHORE_SENDER_NAME` | the approved sender name, 1 to 11 letters, digits or spaces. Leave it empty to use the account's default sender name |
+| `SEMAPHORE_ROUTE` | `regular` (the default, 1 credit per 160 characters) or `priority` (skips Semaphore's queue, 2 credits per 160 characters) |
 
-**Write**
+**What is built**
 
-`createSemaphoreSmsGateway` in `server/src/transport/smsGateway.js`. It throws today, on purpose. It must:
+The Semaphore driver is `server/src/transport/semaphoreGateway.js`; it reads Semaphore's answer in `semaphoreAnswer.js`. It is tested against Semaphore's documented answers with a stand-in for the network, so it has never talked to the real Semaphore yet.
 
-- send `{ to, body }` and return `{ accepted, reference }`, with `reference` the gateway's message id;
-- return `accepted: true` **only when Semaphore has queued the message for sending**, and nothing weaker. An accepted FR-05a warning is what allows an account to be erased a month later, and an accepted alert text is what allows its follow-up; a request that was merely received, or an answer that cannot be read, is `accepted: false` or a thrown error;
-- throw on a network error or a server error, so the text is retried (once a minute, up to five attempts);
-- return `accepted: false` for a refusal (a number the gateway will not text): that is final;
-- keep `delivers: true`;
-- never log the full number or the API key. Error messages are stored after any number in them is masked, but do not rely on that.
+- **When a text counts as sent.** Semaphore answers with one entry per number. The text is `accepted` only when that entry has a message id and the status `Queued`, `Pending` or `Sent`: all three mean Semaphore has taken it. `Failed` or `Refunded` mean it was refused: the text is recorded "not accepted", and that is final. This matters because an accepted FR-05a warning is what allows an account to be erased a month later, and an accepted alert text is what allows its follow-up.
+- **Anything else is an error, never "accepted".** Semaphore does not document its error answers. So any answer that is not the documented list (another HTTP status, a page that is not JSON, an empty list, a status we do not know) is an error. An error is tried again once a minute, up to five times, and then recorded `failed`. A 401 or 403 answer is reported as "check SEMAPHORE_API_KEY". Error messages give the HTTP status and, at most, the names of the fields in the answer, never their values.
+- **A short pause after a fault.** After a timeout (10 seconds), a network failure or a server error, the driver stops calling Semaphore for 30 seconds; after a "too many requests" answer, for as long as Semaphore asks (1 to 60 seconds). Texts that fall due in the pause are recorded as errors and tried again a minute later, like any other fault. The pause stops one slow Semaphore from holding up the server's minute-by-minute checks. Message texts and sign-in codes pause separately.
+- **Numbers.** Only Philippine mobile numbers are sent (Semaphore gets them as `639…`). Any other number, and any text that begins with the word "TEST" (Semaphore silently drops those), is recorded "not accepted" without calling Semaphore.
+- **Which route.** `SEMAPHORE_ROUTE=regular` is enough for NFR-06 and NFR-09 (a prompt or alert handed over within 60 seconds): the time is measured when Semaphore answers, and it answers at once even when its queue is long. If texts reach phones too late in practice, set `priority`; it doubles the cost.
+- The key is only ever sent in the body of the request to Semaphore: never in a web address, an error message or a log line. Log lines show only the last four digits of a number.
 
-Write its tests against recorded Semaphore answers (accepted, refused, malformed, server error, timeout) before switching `SMS_DRIVER`.
+**First live test** (before real participants, with a team member's phone)
+
+1. Send one dose prompt: give a test account on the team member's number a medicine due a few minutes from now. Within a minute of that time the prompt text must arrive, and `v_sms_timing` must show the `due_prompt` row `accepted` with `seconds_to_hand_off` under 60.
+2. Send one code: sign up a new account on that number in the app and check that the code arrives.
+3. Start the server once with a deliberately wrong `SEMAPHORE_API_KEY` and let one text fall due. It must be recorded as an error (and, after five tries, `failed`), never `accepted`.
+4. Write down what Semaphore really answered in each case (the HTTP status and the shape of the answer, never the key), and add it to this page. These are the answers Semaphore does not document; if one of them should be read differently, the driver is changed and tested against it before going on.
 
 **Delete**
 
@@ -74,6 +86,8 @@ Write its tests against recorded Semaphore answers (accepted, refused, malformed
 ## 3. Firebase (push notifications)
 
 Dose reminders already work without Firebase: the phone schedules them itself. Firebase adds remote push for companion alerts on a companion's phone.
+
+**Why this is not built yet (iteration 17).** The server's push sender (`server/src/transport/pushTransport.js`) still only logs. The reason is that there is nothing to send to: the app does not register a device yet (`devices.fcm_token` is never written). Registering needs `google-services.json` from the Firebase project and a development build, because Expo Go cannot receive remote push. Whether the app uses its own Firebase token or the Expo push service also depends on the EAS and Firebase accounts. A sender built before then could only be tested against itself. Until push exists, a companion still gets every alert in the app and, with Semaphore on, by text message; on a locked phone the text is what reaches them.
 
 **Create**
 
@@ -145,6 +159,10 @@ Version numbers are kept by EAS (`cli.appVersionSource: remote`).
 - [ ] Hosted database has every migration and passes the verification files on a copy.
 - [ ] Server runs with `SMS_DRIVER=semaphore`, without `SMS_LOG_COUNTS_AS_SENT`, and its start-up line says texts are sent.
 - [ ] A test text to a team member's phone shows `accepted` in `v_sms_timing` with `seconds_to_hand_off` under 60.
+- [ ] The first live test in section 2 is done and Semaphore's real answers are written down on this page.
+- [ ] The send-SMS hook is on: the server's start-up line says "send-SMS hook on at /hooks/send-sms", and a sign-up code reaches a team member's phone.
+- [ ] A request to `https://<API_DOMAIN>/hooks/send-sms` without a valid signature is refused with 401, for example this unsigned one: `curl -i -X POST https://<API_DOMAIN>/hooks/send-sms -H "content-type: application/json" -d "{}"`. No text is sent.
+- [ ] No test number (`test_otp`) is set in the hosted project's phone settings.
 - [ ] The app build has no service-role key and no demo data source (`EXPO_PUBLIC_DATA_SOURCE=supabase`).
 - [ ] The test checklist passes on a `preview` build.
 - [ ] Before the first testing session, finished text records are kept for 365 days (`update system_timing set sms_ledger_days = 365;`, see `study-extract.md`).

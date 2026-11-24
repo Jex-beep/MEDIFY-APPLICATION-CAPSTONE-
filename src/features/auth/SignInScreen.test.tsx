@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import type { Result } from '@/data/types';
@@ -67,6 +67,25 @@ describe('SignInScreen (plan D13)', () => {
     expect(screen.getByText('Check the number and try the password again.')).toBeTruthy();
   });
 
+  it('a double tap makes one call', async () => {
+    const answer: Result<AuthSession, AuthErrorCode> = { ok: true, data: { userId: 'u' } };
+    // A second submit arrives while the first sign-in is still on its way, before the busy
+    // button has re-rendered. Only the screen's own guard can stop it. It is sent with the
+    // keyboard's "Go", the other way to submit, because both run the same submit.
+    const submitAgain = () => screen.getByLabelText('Password').props.onSubmitEditing();
+    const signIn = jest.fn(async () => {
+      submitAgain();
+      return answer;
+    });
+    await renderWith(signIn);
+    await fireEvent.changeText(screen.getByLabelText('Mobile number'), '09170000001');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'medify-demo');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(signIn).toHaveBeenCalledTimes(1);
+    // The sign-in has answered and the screen has settled: nothing is left running.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).not.toBeBusy());
+  });
+
   it.each([
     [{ kind: 'deactivated' as const }, 'Your account is deactivated.', "Reminders and your companion's alerts are off. Sign in at any time to reactivate it."],
     [
@@ -102,16 +121,4 @@ describe('SignInScreen (plan D13)', () => {
     expect(screen.queryByText(/Your password was changed/)).toBeNull();
   });
 
-  // Last: its two overlapping presses leave the renderer unusable for a later test.
-  it('a double tap makes one call', async () => {
-    const answer: Result<AuthSession, AuthErrorCode> = { ok: true, data: { userId: 'u' } };
-    // The request takes a moment, so both taps land before it answers.
-    const signIn = jest.fn(() => new Promise<Result<AuthSession, AuthErrorCode>>((r) => setTimeout(() => r(answer), 50)));
-    await renderWith(signIn);
-    await fireEvent.changeText(screen.getByLabelText('Mobile number'), '09170000001');
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'medify-demo');
-    const button = screen.getByRole('button', { name: 'Sign in' });
-    await Promise.all([fireEvent.press(button), fireEvent.press(button)]);
-    expect(signIn).toHaveBeenCalledTimes(1);
-  });
 });

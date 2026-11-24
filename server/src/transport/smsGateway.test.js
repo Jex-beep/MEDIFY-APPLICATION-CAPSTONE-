@@ -35,10 +35,31 @@ describe('the SMS gateway (it-12 D7)', () => {
     expect(lines.join('\n')).not.toContain('639170000024')
   })
 
-  test('the Semaphore driver throws instead of pretending to send', async () => {
-    const sms = createSmsGateway('semaphore')
+  test('the Semaphore driver is built with its key, and refuses to start without one (it-17 D6)', () => {
+    expect(() => createSmsGateway('semaphore')).toThrow(/SEMAPHORE_API_KEY/)
+    const sms = createSmsGateway('semaphore', { apiKey: 'k', fetchImpl: async () => new Response('[]') })
+    expect(sms.name).toBe('semaphore')
     expect(sms.delivers).toBe(true)
-    await expect(sms.send({ to: '+639170000024', body: 'x' })).rejects.toThrow(/not implemented/)
+    expect(typeof sms.sendCode).toBe('function')
+  })
+
+  test('the log driver never records or logs a code, and accepts none by default', async () => {
+    const { lines, logger } = recordingLogger()
+    const sms = createSmsGateway('log', { logger })
+
+    const result = await sms.sendCode({ to: '+639170000024', code: '482913', text: 'Medify: your code is {otp}.' })
+
+    expect(result).toEqual({ accepted: false, reference: null })
+    expect(lines).toEqual(['[sms:log] would text a sign-in code to the number ending 0024'])
+    expect(JSON.stringify(sms.inspect())).not.toContain('482913')
+    expect(lines.join(' ')).not.toContain('482913')
+  })
+
+  test('the log driver accepts a code only when told to for local testing', async () => {
+    const { logger } = recordingLogger()
+    const sms = createSmsGateway('log', { logger, countsAsSent: true })
+    const result = await sms.sendCode({ to: '+639170000024', code: '482913', text: 'x {otp}' })
+    expect(result).toEqual({ accepted: true, reference: 'log-1' })
   })
 
   test('an unknown driver is refused at start-up', () => {

@@ -1,9 +1,13 @@
+import { createSemaphoreSmsGateway } from './semaphoreGateway.js'
+
 /**
- * SMS delivery (FR-05a purge warning; later the prompts and alerts).
+ * SMS delivery: the queued texts (prompts, alerts, follow-ups, notices, the FR-05a warning)
+ * and the sign-in codes of the send-SMS hook (it-17 D5).
  *
  * The single module through which a text message is handed to a gateway, with the gateway's
- * answer returned to the caller so it can be recorded. A gateway has one method, send(), and
- * one fact about itself, `delivers`: whether a message it accepts really reaches a phone.
+ * answer returned to the caller so it can be recorded. A gateway has two methods, send() for a
+ * text and sendCode() for a sign-in code, and one fact about itself, `delivers`: whether a
+ * message it accepts really reaches a phone.
  *
  * That fact matters because the purge of a deactivated account is irreversible and is only
  * allowed after its warning was accepted. The log driver reaches no phone, so by default it
@@ -36,24 +40,16 @@ export function createLogSmsGateway({ logger = console, countsAsSent = false } =
         ? { accepted: true, reference: `log-${sent.length}` }
         : { accepted: false, reference: null }
     },
+    /** A sign-in code. The code itself is never recorded or logged, not even here. */
+    async sendCode({ to }) {
+      sent.push({ to, body: '[sign-in code]', at: new Date().toISOString() })
+      logger.info(`[sms:log] would text a sign-in code to the number ending ${tail(to)}`)
+      return countsAsSent
+        ? { accepted: true, reference: `log-${sent.length}` }
+        : { accepted: false, reference: null }
+    },
     /** Test and diagnostic access to what this driver captured. */
     inspect: () => sent,
-  }
-}
-
-/**
- * Semaphore. Deliberately unimplemented until an account exists. It throws instead of
- * pretending, so a misconfigured deployment fails loudly and no warning is recorded as sent.
- */
-export function createSemaphoreSmsGateway() {
-  return {
-    name: 'semaphore',
-    delivers: true,
-    async send() {
-      throw new Error(
-        'The Semaphore SMS gateway is not implemented yet. Set SMS_DRIVER=log until an account exists.',
-      )
-    },
   }
 }
 

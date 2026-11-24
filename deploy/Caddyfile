@@ -15,6 +15,10 @@
 
 # The scheduled server component. /internal/run-sweep is refused by the server itself unless
 # SWEEP_TRIGGER_TOKEN is set and sent; leave the token unset in production to disable it.
+# /hooks/send-sms is the hosted sign-in service's "Send SMS" hook (docs/dev/going-live.md,
+# section 1). It is served by the server, which refuses every request not signed with
+# SEND_SMS_HOOK_SECRET (401) and has no such route when the secret is unset (404).
+# Nothing extra is needed here: Caddy only provides HTTPS in front of it.
 {$API_DOMAIN:api.medify-app.online} {
 	header {
 		Strict-Transport-Security "max-age=31536000"

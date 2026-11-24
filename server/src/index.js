@@ -1,4 +1,5 @@
 import { createAccountPurger } from './accountPurger.js'
+import { createSendSmsHook } from './auth/sendSmsHook.js'
 import { createApp } from './app.js'
 import { createAlertDispatcher } from './alertDispatcher.js'
 import { createLowStockDispatcher } from './lowStockDispatcher.js'
@@ -32,7 +33,7 @@ async function main() {
 
   const repo = createRepository(env)
   const transport = createTransport(env.pushDriver)
-  const sms = createSmsGateway(env.smsDriver, { countsAsSent: env.smsLogCountsAsSent })
+  const sms = createSmsGateway(env.smsDriver, { countsAsSent: env.smsLogCountsAsSent, ...env.semaphore })
   const retentionRepo = { ...repo, ...createRetentionRepository(env) }
   const reportRepo = { ...repo, ...createReportRepository(env) }
   const smsRepo = createSmsRepository(env)
@@ -58,11 +59,13 @@ async function main() {
 
   scheduler.start(env.cronExpression)
 
-  const app = createApp({ scheduler })
+  const smsHook = env.smsHookKeys ? createSendSmsHook({ keys: env.smsHookKeys, sms }) : null
+  const app = createApp({ scheduler, smsHook })
   const server = app.listen(env.port, () => {
     console.info(
       `[medify] scheduler listening on :${env.port}, push driver "${transport.name}", ` +
-        `SMS driver "${sms.name}" ${smsModeNote(sms)}`,
+        `SMS driver "${sms.name}" ${smsModeNote(sms)}; ` +
+        `send-SMS hook ${smsHook ? 'on at /hooks/send-sms' : 'off'}`,
     )
   })
 

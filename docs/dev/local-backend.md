@@ -392,6 +392,59 @@ In mock mode (`EXPO_PUBLIC_DATA_SOURCE=mock`, `/?scenario=record`) Rosa's card s
 - **Text-message retention**: finished texts are deleted after 90 days (see "Retention of text-message records" under Text messages above).
 - **Wording**: the request card, People you look out for, the landing page and the onboarding slides say companion alerts come "in Medify and by text message"; Number confirmed says reminders and alerts about people you look out for are texted to the number.
 
+### Iteration 17
+
+Iteration 17 builds what going live needs: the Semaphore driver for text messages and the "Send SMS" hook that lets the hosted sign-in service text its codes through Semaphore. How to turn them on is in `docs/dev/going-live.md`, sections 1 and 2.
+
+**Locally nothing changes.** Keep `SMS_DRIVER=log` and leave `SEMAPHORE_API_KEY` and `SEND_SMS_HOOK_SECRET` empty in `server/.env`. With no hook secret the server has no `/hooks/send-sms` at all (it answers 404) and its start-up line ends with "send-SMS hook off". Sign-up, a new number and the password reset still use the test numbers in `supabase/config.toml` (`test_otp`, code `123456`): the local sign-in service answers those itself and never calls a hook.
+
+**Calling the hook by hand.** Only to see the hook work; it is not needed for anything else. Use a made-up secret that lives in the shell only, never in `server/.env`. The server must not touch the local database while `SMS_LOG_COUNTS_AS_SENT=true`: the scheduler would count warnings before an account is erased as sent. So it is started below with a database address where nothing answers and a schedule that does not run until 1 January.
+
+1. Make a secret and copy what it prints:
+
+   ```bash
+   node -e "console.log('v1,whsec_' + require('crypto').randomBytes(24).toString('base64'))"
+   ```
+
+2. Terminal 1, in `server/`: start the server with that secret.
+
+   ```bash
+   export SEND_SMS_HOOK_SECRET='<the secret from step 1>'
+   SUPABASE_URL=http://127.0.0.1:9 SUPABASE_SERVICE_ROLE_KEY=not-a-real-key SCHEDULER_CRON='0 0 1 1 *' \
+     SMS_DRIVER=log SMS_LOG_COUNTS_AS_SENT=true npm start
+   ```
+
+   After a few seconds the log says "falling back to defaults" (expected: no database) and then "send-SMS hook on at /hooks/send-sms".
+
+3. Terminal 2, in `server/`: send a signed request, the way the sign-in service would. The first argument is the request's id; leave it out for a new one.
+
+   ```bash
+   export SEND_SMS_HOOK_SECRET='<the same secret>'
+   node --input-type=module -e "
+   import { createHmac, randomUUID } from 'node:crypto'
+   import { parseHookSecrets } from './src/auth/webhookSignature.js'
+   const [key] = parseHookSecrets(process.env.SEND_SMS_HOOK_SECRET)
+   const id = process.argv[1] || randomUUID()
+   const timestamp = String(Math.floor(Date.now() / 1000))
+   const body = JSON.stringify({ user: { phone: '639170000013' }, sms: { otp: '123456', phone: '639170000013' } })
+   const signature = createHmac('sha256', key).update(id + '.' + timestamp + '.' + body).digest('base64')
+   const answer = await fetch('http://127.0.0.1:8787/hooks/send-sms', {
+     method: 'POST',
+     headers: { 'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature },
+     body,
+   })
+   console.log(answer.status, await answer.text())
+   " msg_one
+   ```
+
+   What to see:
+   - It prints `200 {}`. Terminal 1 shows "would text a sign-in code to the number ending 0013" and "code texted to the number ending 0013". The code itself (`123456`) appears nowhere in the log.
+   - Run the same command again with `msg_one`: `200 {}` again, but the log says "repeated request: the code is not texted again".
+   - An unsigned request is refused: `curl -i -X POST http://127.0.0.1:8787/hooks/send-sms -H "content-type: application/json" -d "{}"` answers `401`, and the log says "refused a request: missing_headers".
+   - With `SMS_LOG_COUNTS_AS_SENT=false` the signed request answers `500` ("The code could not be sent. Try again in a minute."), because the log driver reaches no phone.
+
+4. Stop the server (Ctrl+C) and close both terminals, so the made-up secret is gone.
+
 ## 6. Tests
 
 On a fresh clone, run `npx expo start` once before `npx tsc --noEmit`: it writes the route types (`.expo/types/router.d.ts`) that the typecheck needs.
