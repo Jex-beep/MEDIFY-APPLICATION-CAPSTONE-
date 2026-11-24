@@ -19,13 +19,13 @@ phone,code
 
 ## Before the first session: keep the text records long enough
 
-Finished text-message records are deleted after `sms_ledger_days` days (90 by default, iteration 16). A study that runs longer than about 80 days would lose its first sessions' gateway answers before the extract. Before the first session, either raise the setting on the deployment's database:
+Finished text-message records are deleted after `sms_ledger_days` days (90 by default, iteration 16). A study that runs longer than about 80 days would lose its first sessions' gateway answers before the extract. The group keeps one extract at the end (p. 122), so before the first session raise the setting on the deployment's database:
 
 ```sql
 update system_timing set sms_ledger_days = 365;
 ```
 
-or take an extract after each session (each to a new file). Set it back to 90 when the study's extracts are taken.
+Set it back to 90 once the study's extract is taken.
 
 ## Take the extract
 

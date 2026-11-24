@@ -147,3 +147,4 @@ Version numbers are kept by EAS (`cli.appVersionSource: remote`).
 - [ ] A test text to a team member's phone shows `accepted` in `v_sms_timing` with `seconds_to_hand_off` under 60.
 - [ ] The app build has no service-role key and no demo data source (`EXPO_PUBLIC_DATA_SOURCE=supabase`).
 - [ ] The test checklist passes on a `preview` build.
+- [ ] Before the first testing session, finished text records are kept for 365 days (`update system_timing set sms_ledger_days = 365;`, see `study-extract.md`).
