@@ -123,6 +123,8 @@ Dose reminders already work without Firebase: the phone schedules them itself. F
 
 Version numbers are kept by EAS (`cli.appVersionSource: remote`).
 
+Every profile includes the speech package `expo-speech-recognition` (pinned to 58.0.1 in `package.json`, iteration 18) and its `app.json` plugin, which adds the `RECORD_AUDIO` permission. Nothing extra is needed in `eas.json` for it. Voice works only in these builds, not in Expo Go.
+
 **Create**
 
 - An Expo account and an organisation for Medify.
@@ -130,7 +132,7 @@ Version numbers are kept by EAS (`cli.appVersionSource: remote`).
 **Do**
 
 1. `npx eas-cli@latest login`, then `npx eas-cli@latest init`. This writes the project id into `app.json` (`extra.eas.projectId`) and links the project; commit that change.
-2. Before the first `development` build: `npx expo install expo-dev-client`.
+2. Before the first `development` build: `npx expo install expo-dev-client`. The `development` profile has `developmentClient: true`, and that needs `expo-dev-client` in the project. It is not installed yet (iteration 18, sign-off 5). Until then, test on a phone with a local debug build instead (`npx expo run:android --device`, no account; see "Voice on the Android phone" in `docs/dev/local-backend.md`).
 3. Set the app's public settings as EAS environment variables for the `preview` and `production` environments: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_DATA_SOURCE=supabase`. Never the service-role key.
 4. Let EAS create and keep the Android signing key on the first build. Download a backup of it and store it safely; losing it means a new Play Store listing.
 5. `npx eas-cli@latest build --profile preview --platform android` and run the full test checklist (`docs/plans/test-checklist.md`) on the APK, including section 14 ("Needs a real build").
@@ -144,6 +146,7 @@ Version numbers are kept by EAS (`cli.appVersionSource: remote`).
 - A Google Play Console developer account.
 - The app listing for `com.medify.app`: name, description, screenshots, the privacy policy URL, and the content rating questionnaire.
 - The Data safety form: Medify stores a phone number, a name, medicines and dose records; it sends texts and notifications; nothing is sold or shared for advertising.
+- The microphone (iteration 18): the app asks for `RECORD_AUDIO` only when someone presses "Say a medicine" a second time, and listens only until one medicine name is heard. Medify itself does not store or send the sound or the text; the phone's own speech service turns the sound into text (on the phone when an English model is installed, otherwise usually Google's service). Describe this in the privacy policy and answer the form's "Audio" questions to match it; if Play asks, the spoken words are processed only for this moment and not kept.
 
 **Do**
 

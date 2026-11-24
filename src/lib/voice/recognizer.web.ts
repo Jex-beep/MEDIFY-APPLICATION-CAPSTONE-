@@ -39,6 +39,7 @@ interface SpeechRecognitionLike {
   interimResults: boolean;
   continuous: boolean;
   maxAlternatives: number;
+  onstart: (() => void) | null;
   onresult: ((event: SpeechResultEventLike) => void) | null;
   onerror: ((event: SpeechErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -64,6 +65,7 @@ function findConstructor(): SpeechRecognitionConstructor | null {
 function errorKind(code: string): RecognizerErrorKind {
   if (code === 'no-speech') return 'noSpeech';
   if (code === 'not-allowed' || code === 'service-not-allowed') return 'blocked';
+  if (code === 'network' || code === 'language-not-supported') return 'unavailable';
   return 'failed';
 }
 
@@ -99,6 +101,9 @@ export function createRecognizer(): Recognizer {
     recognition.interimResults = false;
     recognition.continuous = false;
     recognition.maxAlternatives = MAX_ALTERNATIVES;
+    recognition.onstart = () => {
+      if (!current.isStopped) listeners.onStart();
+    };
     recognition.onresult = (event) => {
       if (current.isStopped) return;
       const alternatives = readAlternatives(event);

@@ -14,6 +14,7 @@ describe('voice copy (it-12)', () => {
       VOICE_COPY.notHeard,
       VOICE_COPY.noSpeech,
       VOICE_COPY.micBlocked,
+      VOICE_COPY.micBlockedPhone,
       VOICE_COPY.failed,
       VOICE_COPY.ambiguous(['A', 'B']),
       VOICE_COPY.severalOpen('Metformin'),

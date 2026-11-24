@@ -23,10 +23,17 @@ export const VOICE_COPY = {
   privacyThenPress: 'Press “Say a medicine” again to start listening.',
   privacy:
     'Your browser turns what you say into text, and may send the sound to its own speech service to do that. Medify gets only the text and does not keep it.',
+  /** The same line on the Android app (it-18 D6). */
+  privacyPhone:
+    'Your phone turns what you say into text. If it has an English speech model, this happens on the phone; if not, its speech service (usually Google’s) may receive the sound to do it. Medify gets only the text and does not keep it.',
   notHeard: 'Medify did not hear the name of one of today’s medicines. Try again, or tap the dose.',
   noSpeech: 'Medify did not hear anything. Try again, or tap the dose.',
   micBlocked:
     'Medify cannot use the microphone. Allow it in your browser’s settings for this page, or tap the dose instead.',
+  /** The same notice on the Android app (it-18 D6). */
+  micBlockedPhone:
+    'Medify cannot use the microphone. Allow it for Medify in your phone’s Settings, under Apps, or tap the dose instead.',
+  unavailable: 'Speech recognition cannot be used right now. Try again later, or tap the dose.',
   failed: 'Listening stopped because of a problem. Try again, or tap the dose.',
   ambiguous: (names: readonly string[]): string => `That could be ${joinNames(names)}. Tap the one you mean.`,
   severalOpen: (name: string): string =>

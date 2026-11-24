@@ -277,7 +277,8 @@ describe('TodayScreen opening a dose by voice (it-12, 184)', () => {
     await render(<TodayScreen />);
     await startListening();
     await act(async () => listeners?.onError('blocked'));
-    expect(screen.getByText(VOICE_COPY.micBlocked)).toBeTruthy();
+    // Jest runs as a phone, so the phone wording is shown (it-18 D6).
+    expect(screen.getByText(VOICE_COPY.micBlockedPhone)).toBeTruthy();
   });
 
   it('a dialog opened by a tap stops listening, and a late spoken name cannot replace it', async () => {

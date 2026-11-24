@@ -47,7 +47,15 @@
         }
       ],
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Medify uses the microphone only while you say a medicine's name on Today.",
+          "speechRecognitionPermission": "Medify turns the medicine name you say into text to open its dose.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

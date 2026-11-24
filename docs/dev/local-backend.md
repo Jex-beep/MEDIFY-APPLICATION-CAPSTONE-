@@ -254,6 +254,54 @@ Saying a medicine's name on Today opens that dose's confirmation prompt (mockup 
 
 Mock mode keeps the voice bar in a browser that can listen.
 
+### Voice on the Android phone (iteration 18)
+
+On the Android app, saying a medicine's name on Today opens that dose's confirmation prompt, the same as on the web. It uses the phone's own speech recognition through the `expo-speech-recognition` package. That package has native code, so **Expo Go cannot do this**: Expo Go shows no voice bar. You need your own build of the app on the phone. These steps make a debug build on your computer. No Expo account is needed.
+
+**What you need**
+
+- The Android SDK and JDK 17 (both are on the team machine). `adb devices` in a terminal should work.
+- An Android phone with the Google app installed (it provides the speech service) and a USB cable.
+- On the phone, turn on USB debugging: Settings → About phone → tap "Build number" seven times, then Settings → System → Developer options → USB debugging. Plug the phone in and tap "Allow" on the "Allow USB debugging?" question. `adb devices` now lists the phone as `device` (not `unauthorized`).
+
+**Use mock mode for the voice run.** It needs no backend. In `.env.local` set `EXPO_PUBLIC_DATA_SOURCE=mock` (see section 4). Rosa is always signed in.
+
+**Build and install**
+
+```bash
+npx expo run:android --device
+```
+
+Pick your phone from the list. The first build takes several minutes. It creates an `android/` folder; git ignores it, and you must never edit it by hand (change `app.json` instead). The app installs as "Medify" and opens. It loads its code from Metro on your computer, over the USB cable. If the phone shows "Unable to load script", run `adb reverse tcp:8081 tcp:8081` and reload (shake the phone, then "Reload"), or put the phone on the same Wi-Fi as the computer. Later runs are faster. After you change only JavaScript, `npx expo start` is enough; run `npx expo run:android --device` again after you change `app.json` or a package with native code.
+
+**Pick the evening day.** Mock mode starts on the morning day. For the voice run, open the evening day (Rosa at 7:55 pm; the clock then runs at normal speed):
+
+```bash
+adb shell "am start -W -a android.intent.action.VIEW -d 'medifyapp://?scenario=evening' com.medify.app"
+```
+
+Type it as one line, with both kinds of quotes as shown (it works in PowerShell and in Git Bash). `medifyapp` is the app's scheme in `app.json`; the link opens Today (`/`), which loads the evening day in a debug build in mock mode only. Today should show Rosa's evening, with Metformin due at 8:00 pm. If it still shows the morning day, close the app and run the command again. On this day the Metformin 8:00 pm dose can be confirmed, and both Losartan doses are done, so "Losartan" has no dose open. To start again from 7:55 pm, run the command again.
+
+**What to check**
+
+1. At the bottom of Today, press "Say a medicine". The first press does not listen and Android does not ask for the microphone yet. The phone privacy line appears: "Your phone turns what you say into text. …", with "Press “Say a medicine” again to start listening."
+2. Press it again. Android asks whether Medify may record audio. Allow it ("While using the app"). The bar shows a green dot, "Listening…" and "Stop". You have 10 seconds after you allow it, however long you took to answer.
+3. Say "Metformin". The 184 prompt opens: "Did you take Metformin, 500 mg?" and "Nothing is recorded until you confirm on screen." "Cancel" records nothing. "Yes, I took it" records the dose, the same as a tap.
+4. Say "Losartan": "No dose of Losartan can be confirmed right now." Say nothing: "Medify did not hear anything." after about 10 seconds.
+5. Press "Stop" while it listens: back to "Say a medicine", with no notice.
+
+The full list of checks is section 23 of `docs/plans/test-checklist.md`.
+
+**Where the speech is turned into text.** If the phone has an English model for on-device recognition, Medify uses it and the sound stays on the phone. If not, the phone's speech service (usually Google's) does it and may receive the sound. To see which you have, and to download English: Settings → Security and privacy (on some phones just "Privacy") → On-device speech recognition. The name of this menu differs between phone makers. Medify never starts a download by itself. With English downloaded, voice works in airplane mode; without it, airplane mode gives "Speech recognition cannot be used right now."
+
+**Resetting the microphone permission.** Settings → Apps → Medify → Permissions → Microphone. Set it to "Ask every time" or "Don't allow" to test the first-time question or the blocked notice again. Or run `adb shell pm revoke com.medify.app android.permission.RECORD_AUDIO`.
+
+**Checking that no sound file is kept.** After a session, `adb shell run-as com.medify.app ls cache files` must show no `.wav` or other sound file. `run-as` works only on a debug build like this one.
+
+**One optional run against the local stack.** Set `EXPO_PUBLIC_DATA_SOURCE=supabase` and use your computer's LAN address for `EXPO_PUBLIC_SUPABASE_URL` (see "Devices" in section 2), restart Metro and sign in as Rosa. A debug build may refuse plain `http` to that address; that is the cleartext setting mentioned under "Devices". If sign-in fails with a network error, do the voice run in mock mode and note it.
+
+**Emulator.** An Android emulator with a "Google Play" system image can test the plumbing: in the emulator's Extended controls → Microphone, turn on "Virtual microphone uses host audio input". It is not good enough for the acceptance run; use a real phone for that.
+
 ### Landing page and onboarding (iteration 8)
 
 - **Web:** a signed-out first visit to `/` opens the landing page at `/home`. After a sign-out the app goes to Log in instead (until the page is reloaded). Log in has an "About Medify" link back to `/home`. Signed-in people are sent from `/home` to Today.

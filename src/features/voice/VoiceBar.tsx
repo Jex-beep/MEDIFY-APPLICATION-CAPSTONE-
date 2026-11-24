@@ -9,6 +9,7 @@ import { elevation, layout, palette, radii, spacing } from '@/theme';
 import { useMotion } from '@/theme/motion';
 
 import type { VoiceState } from './use-voice';
+import { voicePrivacyText } from './voice-platform-copy';
 
 type VoiceBarProps = {
   state: VoiceState;
@@ -21,8 +22,8 @@ type VoiceBarProps = {
 /**
  * The voice bar at the bottom of Today (184; it-12 D12). Listening starts only on a press of
  * "Say a medicine". The first press does not listen: it shows what happens to the sound
- * (VOICE_COPY.privacy), so it can be read before any sound leaves the computer, and the next
- * press starts. It never records anything: a heard name only opens the dose's prompt.
+ * (VOICE_COPY.privacy in the browser, VOICE_COPY.privacyPhone on the phone; it-18 D6), so it can
+ * be read before any sound leaves the device, and the next press starts. It never records anything: a heard name only opens the dose's prompt.
  */
 export function VoiceBar({ state, heardName, onStart, onStop }: VoiceBarProps) {
   const motion = useMotion();
@@ -71,7 +72,7 @@ export function VoiceBar({ state, heardName, onStart, onStop }: VoiceBarProps) {
       </View>
       {hasSeenPrivacy && (
         <View style={styles.privacy} role="status" accessibilityLiveRegion="polite">
-          <AppText tone="textMuted">{VOICE_COPY.privacy}</AppText>
+          <AppText tone="textMuted">{voicePrivacyText()}</AppText>
           {!hasStarted && <AppText variant="bodyStrong">{VOICE_COPY.privacyThenPress}</AppText>}
         </View>
       )}

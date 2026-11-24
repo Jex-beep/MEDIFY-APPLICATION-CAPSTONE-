@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { VOICE_COPY } from '@/domain/voice-copy';
 
@@ -14,6 +15,10 @@ async function renderBar(overrides: Partial<Parameters<typeof VoiceBar>[0]> = {}
 }
 
 describe('VoiceBar (184, it-12 D12)', () => {
+  // The browser wording; the phone wording is checked below (it-18 D6).
+  beforeEach(() => jest.replaceProperty(Platform, 'OS', 'web'));
+  afterEach(() => jest.restoreAllMocks());
+
   it('idle: one "Say a medicine" button and no privacy line yet', async () => {
     await renderBar();
     expect(screen.getByRole('button', { name: VOICE_COPY.startLabel })).toBeTruthy();
@@ -58,5 +63,27 @@ describe('VoiceBar (184, it-12 D12)', () => {
   it('shows the heard medicine on the right while its prompt is open', async () => {
     await renderBar({ heardName: 'Metformin' });
     expect(screen.getByText('Metformin')).toBeTruthy();
+  });
+});
+
+describe('VoiceBar privacy line by platform (it-18 D6)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('on the Android app, the first press shows the phone privacy line, not the browser one', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const { onStart } = await renderBar();
+    await fireEvent.press(screen.getByRole('button', { name: VOICE_COPY.startLabel }));
+    expect(onStart).not.toHaveBeenCalled();
+    expect(screen.getByText(VOICE_COPY.privacyPhone)).toBeTruthy();
+    expect(screen.queryByText(VOICE_COPY.privacy)).toBeNull();
+    expect(screen.getByText(VOICE_COPY.privacyThenPress)).toBeTruthy();
+  });
+
+  it('in the browser, the first press shows the browser privacy line, not the phone one', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await renderBar();
+    await fireEvent.press(screen.getByRole('button', { name: VOICE_COPY.startLabel }));
+    expect(screen.getByText(VOICE_COPY.privacy)).toBeTruthy();
+    expect(screen.queryByText(VOICE_COPY.privacyPhone)).toBeNull();
   });
 });
