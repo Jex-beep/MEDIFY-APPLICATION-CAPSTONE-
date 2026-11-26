@@ -53,13 +53,21 @@
         {
           "microphonePermission": "Medify uses the microphone only while you say a medicine's name on Today.",
           "speechRecognitionPermission": "Medify turns the medicine name you say into text to open its dose.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "8f00fbd1-cd0e-482e-93b9-409ab51228d3"
+      }
+    },
+    "owner": "medify-capstone"
   }
 }
