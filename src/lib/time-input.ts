@@ -40,3 +40,35 @@ export function formatHHmm(time: string): string {
   const [h, m] = time.split(':').map(Number);
   return formatMinutes(h * MINUTES_PER_HOUR + m);
 }
+
+/** A time as a 12-hour clock shows it (it-19 F6): the picker and the web fields use these. */
+export interface ClockParts {
+  /** 1 to 12 */
+  hour12: number;
+  /** 0 to 59 */
+  minute: number;
+  period: 'am' | 'pm';
+}
+
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** "HH:mm" (24 h) → 12-hour parts; null when it is not a valid "HH:mm". */
+export function toClockParts(hhmm: string): ClockParts | null {
+  const match = HHMM.exec(hhmm);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  return {
+    hour12: hour % HALF_DAY === 0 ? HALF_DAY : hour % HALF_DAY,
+    minute: Number(match[2]),
+    period: hour < HALF_DAY ? 'am' : 'pm',
+  };
+}
+
+/** 12-hour parts → "HH:mm" (24 h); null when any part is out of range. */
+export function fromClockParts({ hour12, minute, period }: ClockParts): string | null {
+  if (!Number.isInteger(hour12) || hour12 < 1 || hour12 > HALF_DAY) return null;
+  if (!Number.isInteger(minute) || minute < 0 || minute > LAST_MINUTE) return null;
+  if (period !== 'am' && period !== 'pm') return null;
+  const base = hour12 % HALF_DAY;
+  return `${pad(period === 'pm' ? base + HALF_DAY : base)}:${pad(minute)}`;
+}

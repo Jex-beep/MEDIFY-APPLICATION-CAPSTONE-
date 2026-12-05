@@ -1,5 +1,5 @@
-import { SymbolView } from 'expo-symbols';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Chip } from '@/components/ui/Chip';
 import { OFFLINE_COPY } from '@/domain/offline-copy';
 import { palette } from '@/theme';
@@ -14,11 +14,10 @@ export function WaitingChip() {
       tone="late"
       isOutlined
       icon={
-        <SymbolView
+        <AppIcon
           name={{ ios: 'icloud.slash', android: 'cloud_off', web: 'cloud_off' }}
           size={ICON_SIZE}
           tintColor={palette.light.lateStrong}
-          fallback={null}
         />
       }
     />

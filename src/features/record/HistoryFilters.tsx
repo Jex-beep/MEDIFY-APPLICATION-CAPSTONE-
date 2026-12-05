@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { ChoiceDialog } from '@/components/ui/ChoiceDialog';
 import { Button } from '@/components/ui/Button';
-import { DateStepper } from '@/components/ui/DateStepper';
+import { DateField } from '@/components/ui/DateField';
 import { TextField } from '@/components/ui/TextField';
 import type { HistoryOutcome, HistorySort, RecordMedicine } from '@/data/record-types';
+import { boundsAround, RECORD_DAY_BOUNDS, setFrom, setTo, type RangeEdit } from '@/domain/date-range-input';
 import { HISTORY_OUTCOME_LABELS } from '@/domain/record-copy';
 import { shortRangeLabel, validateRange, type DayRange } from '@/domain/record-range';
 import { fromDayKey } from '@/lib/dates';
@@ -65,6 +66,12 @@ export function HistoryFilters({ history, medicines, today }: HistoryFiltersProp
   const sortLabel = SORT_OPTIONS.find((s) => s.value === filters.sort)?.label ?? '';
   const close = () => setOpen(null);
   const todayDate = fromDayKey(today);
+  // it-19 D7: "To" follows a later "From" and is never before it.
+  const bounds = boundsAround(today, RECORD_DAY_BOUNDS);
+  const editDraft = ({ range, announcement }: RangeEdit) => {
+    setDraft(range);
+    if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
+  };
 
   const filterButton = (which: Which, name: string, label: string) => (
     <Button
@@ -120,10 +127,12 @@ export function HistoryFilters({ history, medicines, today }: HistoryFiltersProp
           extra={(selected) =>
             selected === 'custom' && (
               <View style={styles.custom}>
-                <DateStepper label="From" value={draft.from} today={todayDate} minDays={-366} maxDays={0}
-                  onChange={(from) => setDraft((d) => ({ ...d, from }))} error={dateError} />
-                <DateStepper label="To" value={draft.to} today={todayDate} minDays={-366} maxDays={0}
-                  onChange={(to) => setDraft((d) => ({ ...d, to }))} />
+                <DateField label="From" value={draft.from} today={todayDate} minDays={RECORD_DAY_BOUNDS.minDays}
+                  maxDays={RECORD_DAY_BOUNDS.maxDays} onChange={(day) => editDraft(setFrom(draft, day, bounds))}
+                  error={dateError} />
+                <DateField label="To" value={draft.to} today={todayDate} minDays={RECORD_DAY_BOUNDS.minDays}
+                  maxDays={RECORD_DAY_BOUNDS.maxDays} minValue={draft.from}
+                  onChange={(day) => editDraft(setTo(draft, day, bounds))} />
               </View>
             )
           }

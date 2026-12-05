@@ -85,6 +85,7 @@
       "!src/lib/supabase/reauth-client.ts",
       "!src/lib/onboarding-storage*.ts",
       "!src/lib/reminder-settings-storage*.ts",
+      "!src/lib/device-prefs*.ts",
       "!src/lib/notifications/device-notifier*.ts",
       "!src/lib/voice/recognizer*.ts",
       "!src/lib/offline/file-text-store.ts",

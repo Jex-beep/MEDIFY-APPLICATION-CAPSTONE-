@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
 
 import { REMINDER_COPY } from '@/domain/reminder-copy';
@@ -9,6 +9,16 @@ import type { UseRemindersResult } from './use-reminders';
 
 jest.mock('expo-linking', () => ({ openSettings: jest.fn(async () => {}) }));
 
+const mockPrefs = { stored: new Map<string, string>() };
+jest.mock('@/lib/device-prefs', () => ({
+  devicePrefs: {
+    read: jest.fn(async (key: string) => mockPrefs.stored.get(key) ?? null),
+    write: jest.fn(async (key: string, value: string) => {
+      mockPrefs.stored.set(key, value);
+    }),
+  },
+}));
+
 let mockReminders: UseRemindersResult;
 jest.mock('./use-reminders', () => ({ useReminders: () => mockReminders }));
 
@@ -18,6 +28,8 @@ function fakeReminders(status: ReminderStatus, turnOnResult: ReminderStatus = 'o
     isBusy: false,
     lastSyncFailed: false,
     isWanted: false,
+    exactAlarms: 'unknown',
+    allowExactAlarms: jest.fn(async () => {}),
     turnOn: jest.fn(async () => {
       mockReminders = { ...mockReminders, status: turnOnResult };
       return turnOnResult;
@@ -110,5 +122,48 @@ describe('ReminderPromptCard (it-10 D6)', () => {
     await view.rerender(<ReminderPromptCard hasDoses />);
     await fireEvent.press(screen.getByRole('button', { name: REMINDER_COPY.openSettings }));
     expect(await screen.findByText(REMINDER_COPY.openSettingsFailed)).toBeTruthy();
+  });
+});
+
+describe('ReminderPromptCard: the exact alarm card (it-19 D2, F1)', () => {
+  beforeEach(() => mockPrefs.stored.clear());
+
+  const onButNotExact = (): UseRemindersResult => ({ ...fakeReminders('on'), isWanted: true, exactAlarms: 'notAllowed' });
+
+  it('shows when reminders are on, exact alarms are not allowed and there are doses', async () => {
+    mockReminders = onButNotExact();
+    await render(<ReminderPromptCard hasDoses />);
+    expect(await screen.findByText(REMINDER_COPY.exactTitle)).toBeTruthy();
+    expect(screen.getByText(REMINDER_COPY.exactBody)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: REMINDER_COPY.exactAllow }));
+    expect(mockReminders.allowExactAlarms).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, Partial<UseRemindersResult>, boolean]>([
+    ['exact alarms allowed', { exactAlarms: 'allowed' }, true],
+    ['exact alarms unknown', { exactAlarms: 'unknown' }, true],
+    ['reminders off', { status: 'off' }, true],
+    ['no doses', {}, false],
+  ])('shows nothing with %s', async (_name, change, hasDoses) => {
+    mockReminders = { ...onButNotExact(), ...change };
+    await render(<ReminderPromptCard hasDoses={hasDoses} />);
+    await waitFor(() => expect(screen.queryByText(REMINDER_COPY.exactTitle)).toBeNull());
+  });
+
+  it('"Not now" hides it and remembers that on this device', async () => {
+    const { devicePrefs } = jest.requireMock('@/lib/device-prefs') as { devicePrefs: { write: jest.Mock } };
+    mockReminders = onButNotExact();
+    await render(<ReminderPromptCard hasDoses />);
+    await screen.findByText(REMINDER_COPY.exactTitle);
+    await fireEvent.press(screen.getByRole('button', { name: REMINDER_COPY.notNow }));
+    expect(screen.queryByText(REMINDER_COPY.exactTitle)).toBeNull();
+    expect(devicePrefs.write).toHaveBeenCalledWith('medify.reminders.exactCardHidden', '1');
+  });
+
+  it('stays hidden on a device where it was dismissed', async () => {
+    mockPrefs.stored.set('medify.reminders.exactCardHidden', '1');
+    mockReminders = onButNotExact();
+    await render(<ReminderPromptCard hasDoses />);
+    await waitFor(() => expect(screen.queryByText(REMINDER_COPY.exactTitle)).toBeNull());
   });
 });

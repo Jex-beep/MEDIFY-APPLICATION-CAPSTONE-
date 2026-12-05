@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 import { REMINDER_COPY } from '@/domain/reminder-copy';
 
-import type { DeviceNotification, DevicePermission, Notifier } from './notifier';
+import type { DeviceNotification, DevicePermission, ExactAlarmAccess, Notifier } from './notifier';
 
 /**
  * expo-notifications (SDK 58) behind the Notifier port: local notifications only, no push
@@ -14,6 +14,22 @@ import type { DeviceNotification, DevicePermission, Notifier } from './notifier'
 
 /** Importance, sound and lock-screen visibility are fixed once a channel exists on a phone. */
 const CHANNEL_ID = 'dose-reminders';
+
+/**
+ * How Android delivers a reminder (it-19 D1, Q1). 'alarmClock' uses setAlarmClock(), which the
+ * system never delays (meant for alarm clocks and medication reminders) but shows the alarm
+ * icon while one is pending. 'bestEffort' uses setExactAndAllowWhileIdle(), which some phones
+ * defer by minutes. Both need "Alarms & reminders"; without it Android falls back to inexact.
+ * Switching needs no rebuild.
+ */
+const REMINDER_DELIVERY: Notifications.NotificationDelivery = 'alarmClock';
+
+/** iOS and the web have no such limit. */
+const NO_EXACT_LIMIT: ExactAlarmAccess = { isAllowed: true, canAsk: false };
+
+function exactFrom(response: { granted: boolean; canAskAgain: boolean }): ExactAlarmAccess {
+  return { isAllowed: response.granted, canAsk: response.canAskAgain };
+}
 
 let channelReady: Promise<unknown> | null = null;
 
@@ -74,6 +90,11 @@ export function createDeviceNotifier(): Notifier {
       await ensureChannel();
       return permissionFrom(await Notifications.requestPermissionsAsync());
     },
+    getExactAlarms: async () =>
+      Platform.OS === 'android' ? exactFrom(await Notifications.getExactAlarmPermissionsAsync()) : NO_EXACT_LIMIT,
+    // Rejects if SCHEDULE_EXACT_ALARM is not declared (app.json); never resolves after a revoke.
+    openExactAlarmSettings: async () =>
+      Platform.OS === 'android' ? exactFrom(await Notifications.requestExactAlarmPermissionsAsync()) : NO_EXACT_LIMIT,
     listScheduled: async () => (await Notifications.getAllScheduledNotificationsAsync()).map(fromRequest),
     schedule: async (request) => {
       await ensureChannel();
@@ -85,6 +106,7 @@ export function createDeviceNotifier(): Notifier {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: request.fireAt,
           channelId: CHANNEL_ID,
+          delivery: REMINDER_DELIVERY,
         },
       });
     },

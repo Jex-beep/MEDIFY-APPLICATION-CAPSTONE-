@@ -13,6 +13,12 @@ import { layout, palette, spacing, touch } from '@/theme';
 import { MedifyLogo } from './MedifyLogo';
 import { SignOutDialog } from './SignOutDialog';
 
+/**
+ * The header's words grow with the text size only this far, so the logo, "My Account" and
+ * "Sign out" fit side by side on a 360 dp phone at Extra large (it-19 review).
+ */
+export const HEADER_TEXT_MAX_SCALE = 1.15;
+
 /** Top bar: logo, account link and sign out (148 desktop, 176 mobile). */
 export function AppHeader() {
   const { isWide } = useLayout();
@@ -28,14 +34,16 @@ export function AppHeader() {
   return (
     <View style={[styles.bar, { paddingTop: insets.top }]}>
       <View style={styles.inner}>
-        <MedifyLogo />
+        <View style={styles.title}>
+          <MedifyLogo wordmarkMaxScale={HEADER_TEXT_MAX_SCALE} />
+        </View>
         <View style={styles.actions}>
           <Link href="/account" asChild>
             <PressableScale
               accessibilityRole="link"
               accessibilityLabel={accountSpoken}
               style={styles.link}>
-              <AppText variant="body" tone="textMuted">
+              <AppText variant="body" tone="textMuted" maxScale={HEADER_TEXT_MAX_SCALE}>
                 {accountLabel}
               </AppText>
             </PressableScale>
@@ -44,6 +52,7 @@ export function AppHeader() {
             variant="ghost"
             label={signOutLabel}
             onPress={() => setIsSignOutOpen(true)}
+            labelMaxScale={HEADER_TEXT_MAX_SCALE}
             style={styles.signOut}
           />
         </View>
@@ -70,12 +79,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Takes the spare width but never shrinks below the logo, which must not break mid-word;
+  // the account link wraps instead.
+  title: { flexGrow: 1, flexShrink: 0 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
   link: {
+    // The link may wrap at its space ("My / Account"); Sign out never shrinks.
+    flexShrink: 1,
     minHeight: touch.min,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
     borderRadius: 8,
   },
-  signOut: { paddingHorizontal: spacing.sm },
+  signOut: { paddingHorizontal: spacing.sm, flexShrink: 0 },
 });

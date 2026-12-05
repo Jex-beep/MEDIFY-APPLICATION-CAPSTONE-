@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -19,11 +19,10 @@ export function RefillSavedDialog({ title, body, onClose }: RefillSavedDialogPro
   return (
     <Dialog isVisible onClose={onClose} title={title} actions={<Button label="Got it" onPress={onClose} />}>
       <View style={styles.row}>
-        <SymbolView
+        <AppIcon
           name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
           size={ICON_SIZE}
           tintColor={palette.light.takenStrong}
-          fallback={null}
         />
         <AppText style={styles.text}>{body}</AppText>
       </View>

@@ -1,5 +1,12 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type HostInstance,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { palette, radii, spacing, touch, type ColorName } from '@/theme';
 
@@ -22,6 +29,10 @@ type ButtonProps = {
   /** Optional leading element, e.g. an icon. */
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Host ref, e.g. to move screen-reader focus here when a panel opens. */
+  hostRef?: Ref<HostInstance>;
+  /** A lower text size cap for the label (see AppText `maxScale`), e.g. in the header. */
+  labelMaxScale?: number;
 };
 
 const LABEL_TONE: Readonly<Record<ButtonVariant, ColorName>> = {
@@ -44,12 +55,15 @@ export function Button({
   isBusy = false,
   icon,
   style,
+  hostRef,
+  labelMaxScale,
 }: ButtonProps) {
   const isInactive = isDisabled || isBusy;
   // Disabled: muted surface and label instead of fading, so the label still reads at 4.5:1 (it-13).
   const tone = isDisabled ? DISABLED_TONE : LABEL_TONE[variant];
   return (
     <PressableScale
+      hostRef={hostRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
@@ -64,7 +78,7 @@ export function Button({
         ) : (
           icon
         )}
-        <AppText variant="label" tone={tone}>
+        <AppText variant="label" tone={tone} maxScale={labelMaxScale}>
           {label}
         </AppText>
       </View>

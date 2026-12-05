@@ -1,11 +1,15 @@
 /**
  * A tiny named-text store (it-11 D13). The phone implementation is a folder of files in the
- * app's private storage (`src/lib/offline/file-text-store.ts`); tests use the memory store.
+ * app's private storage (`src/lib/offline/file-text-store.ts`, writes via `serial-writer.ts`);
+ * tests use the memory store.
  * Names are plain file names (letters, digits, '-', '.'); never paths.
  */
 export interface TextStore {
   read(name: string): Promise<string | null>;
-  /** Replaces the whole text. The phone writes a temporary file, then moves it in place. */
+  /**
+   * Replaces the whole text. The phone writes its own temporary file per write, then moves it in
+   * place; writes to one name run in order, and a failed write rejects (it-19 D4).
+   */
   write(name: string, text: string): Promise<void>;
   /** Removing a missing name is not an error. */
   remove(name: string): Promise<void>;

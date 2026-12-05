@@ -1,6 +1,9 @@
 import type { DoseCardState, DoseView } from '@/data/types';
 
 import { reminderBody, reminderTitle } from './reminder-copy';
+import { reminderDueAt, reminderFireAt, type IsReminded } from './reminder-timing';
+
+export { REMINDER_CATCH_UP_MS, REMINDER_MIN_LEAD_MS, reminderFireAt } from './reminder-timing';
 
 /**
  * Dose reminders on the device (it-10; FR-27, FR-29). Pure rules: which server-generated dose
@@ -25,13 +28,18 @@ export type ReminderData = {
   ownerId: string;
   /** Epoch milliseconds. */
   fireAt: number;
-  /** Changes when the time or the text changes, so the reminder is replaced. */
+  /**
+   * Changes when the due time, the text or exact-alarm access changes, so the reminder is
+   * replaced. Built on the due instant, not the fire instant, so a catch-up keeps it.
+   */
   sig: string;
 };
 
 export interface PlannedReminder {
   identifier: string;
   doseId: string;
+  /** When the dose is due; `fireAt` is later only for a catch-up (it-19 D3). */
+  dueAt: Date;
   fireAt: Date;
   title: string;
   body: string;
@@ -51,28 +59,10 @@ export interface ReminderPlan {
   schedule: PlannedReminder[];
 }
 
-const REMINDABLE: ReadonlySet<DoseCardState> = new Set(['notYetOpen', 'due', 'guardBlocked']);
 const RESOLVED: ReadonlySet<DoseCardState> = new Set(['confirmed', 'loggedRecently', 'confirmedLate', 'skipped']);
 
 export function reminderId(doseId: string): string {
   return `${REMINDER_ID_PREFIX}${doseId}`;
-}
-
-/**
- * When this dose's reminder should fire, or null for no reminder (D2). The scheduled instant
- * (the window's opening for a window dose). A dose blocked by the duplicate guard waits for the
- * guard to end, and gets none if that is not before its grace deadline (C75).
- */
-export function reminderFireAt(dose: DoseView, ownerId: string, now: Date): Date | null {
-  const { medication } = dose;
-  if (!medication.isActive || medication.isAsNeeded || medication.accountId !== ownerId) return null;
-  if (!REMINDABLE.has(dose.state)) return null;
-  const due = dose.scheduledAt.getTime();
-  const guardEnd = dose.state === 'guardBlocked' ? (dose.guardEndsAt?.getTime() ?? due) : due;
-  const fireAt = Math.max(due, guardEnd);
-  if (!Number.isFinite(fireAt) || fireAt <= now.getTime()) return null;
-  if (fireAt > due && fireAt >= dose.graceEndsAt.getTime()) return null;
-  return new Date(fireAt);
 }
 
 /** A short fingerprint (djb2), so the data never carries the medicine's name. */
@@ -82,12 +72,14 @@ function signature(value: string): string {
   return hash.toString(36);
 }
 
-function planned(dose: DoseView, ownerId: string, fireAt: Date): PlannedReminder {
+function planned(dose: DoseView, ownerId: string, dueAt: Date, fireAt: Date, isExact: boolean): PlannedReminder {
   const title = reminderTitle(dose);
   const body = reminderBody(dose);
+  const mode = isExact ? 'exact' : 'inexact';
   return {
     identifier: reminderId(dose.id),
     doseId: dose.id,
+    dueAt,
     fireAt,
     title,
     body,
@@ -96,19 +88,33 @@ function planned(dose: DoseView, ownerId: string, fireAt: Date): PlannedReminder
       doseId: dose.id,
       ownerId,
       fireAt: fireAt.getTime(),
-      sig: signature(`${fireAt.getTime()}|${title}|${body}`),
+      sig: signature(`${dueAt.getTime()}|${title}|${body}|${mode}`),
     },
   };
 }
 
+export interface DesiredOptions {
+  /** The phone may schedule exact alarms (it-19 D1). Part of the signature. */
+  isExact?: boolean;
+  /** Leaves out a catch-up this phone already gave (it-19 D3). */
+  isReminded?: IsReminded;
+}
+
 /** The reminders that should exist now: inside the horizon, earliest first, capped (D3). */
-export function desiredReminders(doses: readonly DoseView[], ownerId: string, now: Date): PlannedReminder[] {
+export function desiredReminders(
+  doses: readonly DoseView[],
+  ownerId: string,
+  now: Date,
+  options: DesiredOptions = {},
+): PlannedReminder[] {
   const horizon = now.getTime() + REMINDER_HORIZON_MS;
   const byDose = new Map<string, PlannedReminder>();
   for (const dose of doses) {
-    const fireAt = reminderFireAt(dose, ownerId, now);
-    if (fireAt && fireAt.getTime() < horizon && !byDose.has(dose.id)) {
-      byDose.set(dose.id, planned(dose, ownerId, fireAt));
+    if (byDose.has(dose.id)) continue;
+    const fireAt = reminderFireAt(dose, ownerId, now, options.isReminded);
+    const dueAt = reminderDueAt(dose, ownerId);
+    if (fireAt && dueAt && fireAt.getTime() < horizon) {
+      byDose.set(dose.id, planned(dose, ownerId, dueAt, fireAt, options.isExact ?? false));
     }
   }
   return [...byDose.values()]

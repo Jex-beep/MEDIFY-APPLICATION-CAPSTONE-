@@ -13,6 +13,7 @@ import {
   rangeLabel,
   recentMonths,
   recentWeeks,
+  shortMonthLabel,
   shortRangeLabel,
   spanDays,
   validateRange,
@@ -74,6 +75,11 @@ describe('labels', () => {
     expect(shortRangeLabel(r('2026-09-28', '2026-10-04'))).toBe('28 Sep – 4 Oct');
     expect(shortRangeLabel(r('2026-12-28', '2027-01-03'))).toBe('28 Dec 2026 – 3 Jan 2027');
     expect(shortRangeLabel(r('2026-09-14', '2026-09-14'), true)).toBe('14 Sep 2026');
+  });
+
+  it('shortMonthLabel is the short month and the year', () => {
+    expect(shortMonthLabel(r('2026-08-01', '2026-08-31'))).toBe('Aug 2026');
+    expect(shortMonthLabel(r('2027-01-01', '2027-01-31'))).toBe('Jan 2027');
   });
 
   it('rangeFileSegment is ASCII for every shape', () => {

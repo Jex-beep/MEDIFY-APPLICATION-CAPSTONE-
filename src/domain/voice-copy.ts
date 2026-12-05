@@ -20,7 +20,11 @@ export const VOICE_COPY = {
   promptConfirm: 'Yes, I took it',
   promptCancel: 'Cancel',
   /** Shown on the first press, before any listening: the next press starts it. */
-  privacyThenPress: 'Press “Say a medicine” again to start listening.',
+  privacyThenPress: 'Press the microphone again to start listening.',
+  /** Closes the voice help for good on this device (it-19 D5). */
+  gotIt: 'Got it',
+  /** The "i" button that opens the voice help again. */
+  aboutVoice: 'About voice',
   privacy:
     'Your browser turns what you say into text, and may send the sound to its own speech service to do that. Medify gets only the text and does not keep it.',
   /** The same line on the Android app (it-18 D6). */

@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { useId, useState, type ReactNode, type Ref } from 'react';
 import {
   StyleSheet,
@@ -8,9 +7,10 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { fontFamilies, palette, radii, spacing, touch, typography } from '@/theme';
+import { fontFamilies, maxMultiplier, palette, radii, scaledType, spacing, touch, useTextScale } from '@/theme';
 
 import { AppText } from './AppText';
+import { FieldError } from './FieldError';
 
 export type TextFieldProps = {
   label: string;
@@ -43,8 +43,6 @@ export type TextFieldProps = {
   | 'editable'
 >;
 
-const ICON_SIZE = 18;
-
 /** Labelled text input with a hint and an inline error (alert icon, red border). */
 export function TextField({
   label,
@@ -61,6 +59,7 @@ export function TextField({
   ...inputProps
 }: TextFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
+  const { size } = useTextScale();
   const id = useId();
   const name = accessibilityLabel ?? label;
   const spoken = error ? `${name}. ${error}` : name;
@@ -91,7 +90,8 @@ export function TextField({
           accessibilityHint={hint}
           aria-invalid={Boolean(error) || isInvalid}
           placeholderTextColor={palette.light.textMuted}
-          style={styles.input}
+          maxFontSizeMultiplier={maxMultiplier('body', size)}
+          style={[styles.input, { fontSize: scaledType('body', size).fontSize }]}
         />
         {trailing && (
           <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -100,19 +100,7 @@ export function TextField({
         )}
         {action}
       </View>
-      {error && (
-        <View style={styles.errorRow} accessibilityLiveRegion="polite">
-          <SymbolView
-            name={{ ios: 'exclamationmark.circle', android: 'error', web: 'error' }}
-            size={ICON_SIZE}
-            tintColor={palette.light.alertStrong}
-            fallback={null}
-          />
-          <AppText tone="alertStrong" style={styles.errorText}>
-            {error}
-          </AppText>
-        </View>
-      )}
+      {error && <FieldError message={error} />}
     </View>
   );
 }
@@ -141,9 +129,6 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     paddingVertical: spacing.sm,
     color: c.text,
-    fontSize: typography.body.fontSize,
     fontFamily: fontFamilies.regular,
   },
-  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
-  errorText: { flex: 1 },
 });

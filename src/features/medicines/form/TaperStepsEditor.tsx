@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { DateStepper } from '@/components/ui/DateStepper';
+import { DateField } from '@/components/ui/DateField';
 import { TextField } from '@/components/ui/TextField';
 import { taperRanges } from '@/domain/medicine-draft';
 import { MAX_STEPS } from '@/domain/medicine-validation';
@@ -25,7 +25,7 @@ export function TaperStepsEditor(props: StepProps) {
           Each step has its own dose and dates. Doses follow the times you set below.
         </AppText>
       </View>
-      <DateStepper
+      <DateField
         label="First step starts"
         value={draft.taperStart}
         today={today}

@@ -32,4 +32,11 @@ describe('reminder notification text (it-10 D4, mockup 172)', () => {
   it('has every string the screens need', () => {
     for (const value of Object.values(REMINDER_COPY)) expect(value.trim().length).toBeGreaterThan(0);
   });
+
+  it('asks for exact alarms in plain words, naming the system setting (it-19 D2)', () => {
+    expect(REMINDER_COPY.exactTitle).toBe('Let reminders ring on time');
+    expect(REMINDER_COPY.exactBody).toContain('“Alarms & reminders”');
+    expect(REMINDER_COPY.exactAllow).toBe('Allow on time reminders');
+    expect(REMINDER_COPY.batteryHint).toContain('Unrestricted');
+  });
 });

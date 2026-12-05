@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { dataSource } from '@/data';
+import { DEVICE_TEXT_SIZE_STORE } from '@/features/account/text-size-store';
 import { AccountUnavailableScreen } from '@/features/auth/AccountUnavailableScreen';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ConfigErrorScreen } from '@/features/auth/ConfigErrorScreen';
@@ -18,7 +19,7 @@ import { useAuth } from '@/features/auth/use-auth';
 import { ReminderBridge } from '@/features/reminders/ReminderBridge';
 import { loadOnboardingSeen, useOnboardingSeen } from '@/lib/onboarding-flag';
 import { onboardingStorage } from '@/lib/onboarding-storage';
-import { palette } from '@/theme';
+import { palette, TextScaleProvider, useTextScale } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,6 +45,8 @@ const navigationTheme: Theme = {
 function RootStack({ isFontsReady }: { isFontsReady: boolean }) {
   const { status, needsWelcome, profile } = useAuth();
   const onboarding = useOnboardingSeen();
+  // it-19 D8: the stored text size is read in the same gate as the fonts, so text never jumps.
+  const { isReady: isTextSizeReady } = useTextScale();
   // it-8 D9: after a sign-out, Log in (with its notices), never the landing page or the slides.
   // Adjusted during render, as React recommends for state derived from a change.
   const [hasBeenSignedIn, setHasBeenSignedIn] = useState(false);
@@ -53,7 +56,8 @@ function RootStack({ isFontsReady }: { isFontsReady: boolean }) {
     { platform: IS_WEB ? 'web' : 'native', hasSeenOnboarding: onboarding === 'seen', hasBeenSignedIn },
   );
   // Native also waits for the onboarding flag, so the first screen does not jump.
-  const isReady = isFontsReady && status !== 'loading' && (IS_WEB || onboarding !== 'loading');
+  const isReady =
+    isFontsReady && isTextSizeReady && status !== 'loading' && (IS_WEB || onboarding !== 'loading');
 
   useEffect(() => {
     loadOnboardingSeen(onboardingStorage);
@@ -109,14 +113,16 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={navigationTheme}>
-        <AuthProvider>
-          {/* Dose reminders follow the session (it-10): bound, cleared and tapped through here. */}
-          <ReminderBridge />
-          <RootStack isFontsReady={isFontsReady} />
-        </AuthProvider>
-        <StatusBar style="dark" />
-      </ThemeProvider>
+      <TextScaleProvider store={DEVICE_TEXT_SIZE_STORE}>
+        <ThemeProvider value={navigationTheme}>
+          <AuthProvider>
+            {/* Dose reminders follow the session (it-10): bound, cleared and tapped through here. */}
+            <ReminderBridge />
+            <RootStack isFontsReady={isFontsReady} />
+          </AuthProvider>
+          <StatusBar style="dark" />
+        </ThemeProvider>
+      </TextScaleProvider>
     </SafeAreaProvider>
   );
 }

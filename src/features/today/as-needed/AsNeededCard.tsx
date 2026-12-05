@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -48,11 +48,10 @@ function UndoRow({ medicine, intake, isBusy, onUndo }: {
         onPress={() => onUndo(intake)}
         isBusy={isBusy}
         icon={
-          <SymbolView
+          <AppIcon
             name={{ ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' }}
             size={ICON_SIZE}
             tintColor={palette.light.primary}
-            fallback={null}
           />
         }
       />

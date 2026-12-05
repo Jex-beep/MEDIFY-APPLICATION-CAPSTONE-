@@ -28,3 +28,6 @@ export type Theme = typeof theme;
 export function useAppTheme(): Theme {
   return theme;
 }
+
+export * from './text-scale';
+export { TextScaleProvider, useTextScale, type TextScale, type TextSizeStore } from './text-scale-context';

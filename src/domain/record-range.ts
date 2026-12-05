@@ -108,6 +108,12 @@ export function shortRangeLabel(range: DayRange, withYear = false): string {
   return `${a.d} ${DASH} ${b.d} ${SHORT_MONTHS[a.m]}${year}`;
 }
 
+/** "Aug 2026": a month in three letters, for phone-width headings (it-19 D10). */
+export function shortMonthLabel(range: DayRange): string {
+  const a = parts(range.from);
+  return `${SHORT_MONTHS[a.m]} ${a.y}`;
+}
+
 /** "14-20-Sep-2026", "28-Sep-4-Oct-2026", "28-Dec-2026-3-Jan-2027", "14-Sep-2026"; ASCII only. */
 export function rangeFileSegment(range: DayRange): string {
   const a = parts(range.from);

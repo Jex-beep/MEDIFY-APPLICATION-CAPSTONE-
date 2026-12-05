@@ -60,6 +60,11 @@ export const REMINDER_COPY = {
     'Dose reminders appear on the Medify app for Android phones. They are not available in a web browser.',
   inactiveBody: 'Dose reminders are off while your account is not active.',
   syncFailed: 'We could not update your reminders just now. Medify will try again the next time you open it.',
+  exactTitle: 'Let reminders ring on time',
+  exactBody:
+    'Your phone may delay Medify’s reminders. Allow “Alarms & reminders” for Medify so each one comes at the dose time.',
+  exactAllow: 'Allow on time reminders',
+  batteryHint: 'On Samsung phones, also set Settings › Apps › Medify › Battery to Unrestricted.',
   turnedOn: 'Dose reminders are on for this phone.',
   turnedOff: 'Dose reminders are off for this phone.',
   tapAlreadyLogged: 'You have already logged this dose. You do not need to do anything.',

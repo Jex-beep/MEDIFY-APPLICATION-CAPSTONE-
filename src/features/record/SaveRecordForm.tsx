@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { CheckboxRow } from '@/components/ui/CheckboxRow';
-import { DateStepper } from '@/components/ui/DateStepper';
+import { DateField } from '@/components/ui/DateField';
 import type { RecordContext, RecordSummary } from '@/data/record-types';
 import type { RecordRepository } from '@/data/repository';
+import { boundsAround, RECORD_DAY_BOUNDS, setFrom, setTo, type RangeEdit } from '@/domain/date-range-input';
 import { doses, previewLine } from '@/domain/record-copy';
 import { kindOfRange, rangeLabel, validateRange, type DayRange } from '@/domain/record-range';
 import { fromDayKey } from '@/lib/dates';
@@ -72,6 +73,12 @@ export function SaveRecordForm(props: SaveRecordFormProps) {
     exp.clearFieldErrors();
     setRange(next);
   };
+  // it-19 D7: "To" follows a later "From" and is never before it.
+  const bounds = boundsAround(context.localToday, RECORD_DAY_BOUNDS);
+  const edit = ({ range: next, announcement }: RangeEdit) => {
+    change(next);
+    if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
+  };
   const start = (mode: ExportMode) => () => void exp.run(range, { includeNotConfirmed, includePeriods }, mode);
   const file = exp.result?.kind === 'file' ? exp.result : null;
 
@@ -79,12 +86,14 @@ export function SaveRecordForm(props: SaveRecordFormProps) {
     <View style={styles.form}>
       <View style={styles.dates}>
         <View style={styles.date}>
-          <DateStepper label="From" value={range.from} onChange={(from) => change({ ...range, from })} today={today}
-            minDays={-366} maxDays={0} error={exp.fieldErrors.from} />
+          <DateField label="From" value={range.from} onChange={(day) => edit(setFrom(range, day, bounds))}
+            today={today} minDays={RECORD_DAY_BOUNDS.minDays} maxDays={RECORD_DAY_BOUNDS.maxDays}
+            error={exp.fieldErrors.from} />
         </View>
         <View style={styles.date}>
-          <DateStepper label="To" value={range.to} onChange={(to) => change({ ...range, to })} today={today}
-            minDays={-366} maxDays={0} error={exp.fieldErrors.to} />
+          <DateField label="To" value={range.to} onChange={(day) => edit(setTo(range, day, bounds))}
+            today={today} minDays={RECORD_DAY_BOUNDS.minDays} maxDays={RECORD_DAY_BOUNDS.maxDays}
+            minValue={range.from} error={exp.fieldErrors.to} />
         </View>
       </View>
       {preview && (

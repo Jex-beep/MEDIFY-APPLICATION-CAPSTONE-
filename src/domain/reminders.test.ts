@@ -40,8 +40,7 @@ describe('reminderFireAt (it-10 D2)', () => {
     expect(reminderFireAt(dose({ owner: OTHER_OWNER }), OWNER, NOW)).toBeNull();
   });
 
-  it('gives none for a dose due now or earlier', () => {
-    expect(reminderFireAt(dose({ state: 'due', scheduledAt: NOW }), OWNER, NOW)).toBeNull();
+  it('gives none for a dose due before the catch-up time (it-19 D3)', () => {
     expect(reminderFireAt(dose({ state: 'due', scheduledAt: at(17, 55) }), OWNER, NOW)).toBeNull();
   });
 
@@ -104,6 +103,11 @@ describe('desiredReminders (it-10 D3)', () => {
 
   it('never lists the same dose twice', () => {
     expect(desiredReminders([dose(), dose()], OWNER, NOW)).toHaveLength(1);
+  });
+
+  it('carries the due instant next to the fire instant', () => {
+    const [reminder] = desiredReminders([dose()], OWNER, NOW);
+    expect(reminder.dueAt).toEqual(at(20));
   });
 });
 

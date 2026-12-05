@@ -16,6 +16,7 @@ import { AccountStatusCard } from './AccountStatusCard';
 import { DeactivateCard } from './DeactivateCard';
 import { DeleteCard } from './DeleteCard';
 import { DetailsCard } from './DetailsCard';
+import { TextSizeCard } from './TextSizeCard';
 import { useAccountDetails } from './use-account-details';
 
 /** As 164: the account page is narrower than the app's other pages. */
@@ -56,6 +57,8 @@ export function AccountScreen({ repository = repositories.account }: AccountScre
           onPasswordChanged={showSuccess}
           onNumberChanged={(phone) => showSuccess(numberChangedText(phone))}
         />
+        {/* it-19 F10: per device, for every account (admins too). */}
+        <TextSizeCard />
         {/* An account that is not active: its status comes first, as it explains why reminders are off. */}
         {state === 'active' ? (
           <>

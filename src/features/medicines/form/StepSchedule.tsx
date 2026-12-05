@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
-import { DateStepper } from '@/components/ui/DateStepper';
+import { DateField } from '@/components/ui/DateField';
 import { NoticeBox } from '@/components/ui/NoticeBox';
 import { RadioGroup, type RadioOption } from '@/components/ui/RadioGroup';
 import { SwitchRow } from '@/components/ui/SwitchRow';
@@ -38,7 +38,7 @@ function AlternateDayEditor(props: StepProps) {
   const days = isValidDayKey(draft.startDate) ? previewDays(draft.startDate, today) : [];
   return (
     <View style={styles.step}>
-      <DateStepper
+      <DateField
         label="First dose day"
         value={draft.startDate}
         today={today}

@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import { Banner, type BannerTone } from '@/components/ui/Banner';
 import { Screen } from '@/components/ui/Screen';
 import { AccountStatusBanner } from '@/features/auth/AccountStatusBanner';
+import { useAuth } from '@/features/auth/use-auth';
 import { CompanionAlertBanner } from '@/features/companions/CompanionAlertBanner';
 import { OfflineBanner } from '@/features/offline/OfflineBanner';
 import { SyncAttentionList } from '@/features/offline/SyncAttentionList';
@@ -48,6 +49,7 @@ const isKeptCode = (code: string) => code === 'RECORDED_NOT_REFRESHED' || code =
 
 export function TodayScreen() {
   const today = useToday();
+  const accountId = useAuth().profile?.id ?? null;
   const asNeeded = useAsNeeded();
   const { isWide } = useLayout();
   const motion = useMotion();
@@ -225,6 +227,9 @@ export function TodayScreen() {
       </Screen>
       {voice.isAvailable && (
         <VoiceBar
+          // Remount per account, so one account's "Got it" never carries to the next.
+          key={accountId ?? 'none'}
+          accountId={accountId}
           state={voice.state}
           heardName={voiceDose?.medication.name ?? null}
           onStart={voice.start}

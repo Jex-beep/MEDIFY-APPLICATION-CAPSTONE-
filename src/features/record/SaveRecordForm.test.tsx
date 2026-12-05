@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { AccessibilityInfo } from 'react-native';
 
+import { lastPicker, setPick } from '@/components/ui/test-date-picker';
 import { CONTEXT } from '@/domain/test-helpers';
+import { toDayKey } from '@/lib/dates';
 
 import type { DownloadRecord, ExportRecord, ExportResult } from './export/export-record';
 import { PdfLoadError } from './export/pdf-load-error';
@@ -10,6 +13,7 @@ import { SaveRecordForm } from './SaveRecordForm';
 import { fakeRecordRepo } from './test-repo';
 import { DOWNLOAD_FAILED, PDF_LOAD_FAILED } from './use-export-record';
 
+jest.mock('@expo/ui/community/datetime-picker', () => jest.requireActual('@/components/ui/test-date-picker').pickerMock());
 jest.mock('expo-router', () => jest.requireActual('./test-repo').routerMock());
 jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(async () => ({ uri: 'file:///cache/Print-1.pdf', numberOfPages: 1 })) }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));
@@ -48,12 +52,25 @@ describe('SaveRecordForm (157, 180, D8)', () => {
 
   it('shows an inline error for a bad range and makes no export', async () => {
     const repo = fakeRecordRepo();
-    await render(<SaveRecordForm context={CONTEXT} repository={repo} initialRange={{ from: '2026-09-21', to: '2026-09-21' }} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'To: earlier day' }));
+    // The pickers cannot make a bad range any more (it-19 D7); a bad starting range still can't export.
+    await render(<SaveRecordForm context={CONTEXT} repository={repo} initialRange={{ from: '2026-09-21', to: '2026-09-20' }} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Save as PDF' }));
     expect(await screen.findByText('Choose a start date on or before the end date.')).toBeTruthy();
     expect(repo.history).not.toHaveBeenCalled();
     expect(Print.printToFileAsync).not.toHaveBeenCalled();
+  });
+
+  it('a "From" after "To" moves "To" with it, and "To" cannot start before "From" (it-19 F7)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    setPick(() => new Date(2026, 8, 21));
+    await render(<SaveRecordForm context={CONTEXT} repository={fakeRecordRepo()} initialRange={WEEK} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'From: Monday, 14 September 2026' }));
+    await fireEvent.press(screen.getByText('Pick'));
+    expect(screen.getByRole('button', { name: 'To: Monday, 21 September 2026' })).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('To moved to Monday, 21 September 2026');
+    await fireEvent.press(screen.getByText('Cancel picker'));
+    await fireEvent.press(screen.getByRole('button', { name: 'To: Monday, 21 September 2026' }));
+    expect(toDayKey(lastPicker().minimumDate!)).toBe('2026-09-21');
   });
 
   it('makes one PDF for a double tap, then Share or save opens the share sheet once', async () => {

@@ -1,77 +1,24 @@
 import type { DoseView } from '@/data/types';
-import {
-  desiredReminders,
-  planReminders,
-  readScheduled,
-  REMINDER_HORIZON_MS,
-  REMINDER_LOOKBACK_MS,
-  reminderId,
-  staleDelivered,
-  type ScheduledReminder,
-} from '@/domain/reminders';
-import type { DeviceNotification, Notifier } from '@/lib/notifications/notifier';
-import type { ReminderSettingsStorage } from '@/lib/reminder-settings-storage';
+import { REMINDER_HORIZON_MS, REMINDER_LOOKBACK_MS, reminderId } from '@/domain/reminders';
 
-/**
- * `checking` until the first look at the phone; `ask`: not chosen yet, or the system can still
- * be asked; `blocked`: only the phone's settings can allow notifications (it-10 D6).
- */
-export type ReminderStatus = 'unsupported' | 'checking' | 'ask' | 'on' | 'off' | 'blocked';
+import { applyReminders, attempt, remindedKey } from './reminder-apply';
+import type { ExactAlarmStatus, ReminderController, ReminderDeps, ReminderState, ReminderStatus } from './reminder-state';
 
-export interface ReminderState {
-  status: ReminderStatus;
-  isBusy: boolean;
-  /** The last attempt to bring the phone's reminders up to date did not fully work. */
-  lastSyncFailed: boolean;
-  /**
-   * The person turned reminders on for this phone. With `blocked` it means reminders they
-   * asked for have stopped (the permission was taken away), which Today must say.
-   */
-  isWanted: boolean;
-}
-
-export interface ReminderDeps {
-  notifier: Notifier;
-  doses: { listBetween(from: Date, to: Date): Promise<DoseView[]> };
-  settings: ReminderSettingsStorage;
-  now(): Date;
-}
-
-export interface ReminderController {
-  getState(): ReminderState;
-  subscribe(listener: () => void): () => void;
-  /** The signed-in, active account whose doses are reminded. Another account is cleared first. */
-  bind(ownerId: string): Promise<void>;
-  /** Sign-out, account switch, deactivation: nothing stays scheduled or in the tray. */
-  clear(): Promise<void>;
-  /** Brings the phone in line with the server's doses. One run at a time. */
-  sync(): Promise<void>;
-  /** Just confirmed or skipped on this phone: its reminder goes at once (FR-29). */
-  doseHandled(doseId: string): Promise<void>;
-  turnOn(): Promise<ReminderStatus>;
-  turnOff(): Promise<void>;
-}
-
-function ours(items: readonly DeviceNotification[]): ScheduledReminder[] {
-  return items.map(readScheduled).filter((r): r is ScheduledReminder => r !== null);
-}
-
-/** Runs a device call; true when it worked. A failing call never stops the others. */
-async function attempt(call: () => Promise<unknown>): Promise<boolean> {
-  try {
-    await call();
-    return true;
-  } catch {
-    return false;
-  }
-}
+export type {
+  ExactAlarmStatus,
+  ReminderController,
+  ReminderDeps,
+  ReminderState,
+  ReminderStatus,
+} from './reminder-state';
 
 /**
  * Keeps the phone's scheduled reminders equal to what the server's dose rows call for
  * (it-10 D5). Pure apart from its injected dependencies. Safety rules:
  *  - a failed read changes nothing (an offline phone keeps its reminders);
  *  - after clear(), a run that started earlier schedules nothing more;
- *  - a dose handled during a run is never re-added by that run.
+ *  - a dose handled during a run is never re-added by that run;
+ *  - a dose that came due during a slow run gets one catch-up reminder, never two (it-19 D3).
  */
 export function createReminderController(deps: ReminderDeps): ReminderController {
   const { notifier } = deps;
@@ -81,6 +28,7 @@ export function createReminderController(deps: ReminderDeps): ReminderController
     isBusy: false,
     lastSyncFailed: false,
     isWanted: false,
+    exactAlarms: 'unknown',
   };
   const listeners = new Set<() => void>();
   let ownerId: string | null = null;
@@ -91,6 +39,10 @@ export function createReminderController(deps: ReminderDeps): ReminderController
   /** undefined: not read yet. */
   let choice: boolean | null | undefined;
   const handled = new Set<string>();
+  /** Every dose + due instant this phone scheduled a reminder for (it-19 D3). */
+  const reminded = new Set<string>();
+  /** Part of each reminder's signature; an unreadable check keeps the last known value. */
+  let isExact = false;
 
   function patch(change: Partial<ReminderState>): void {
     state = { ...state, ...change };
@@ -120,28 +72,30 @@ export function createReminderController(deps: ReminderDeps): ReminderController
     }
   }
 
-  async function apply(doses: readonly DoseView[], owner: string, gen: number): Promise<boolean> {
-    const now = deps.now();
-    const desired = desiredReminders(doses, owner, now).filter((r) => !handled.has(r.doseId));
-    const plan = planReminders(desired, ours(await notifier.listScheduled()));
-    let isComplete = true;
-    for (const identifier of plan.cancel) {
-      if (gen !== generation) return false;
-      isComplete = (await attempt(() => notifier.cancel(identifier))) && isComplete;
+  /** A failed read changes nothing but the shown status. */
+  async function readExactAlarms(): Promise<ExactAlarmStatus> {
+    try {
+      const access = await notifier.getExactAlarms();
+      isExact = access.isAllowed;
+      if (access.isAllowed) return 'allowed';
+      return access.canAsk ? 'notAllowed' : 'unknown';
+    } catch {
+      return 'unknown';
     }
-    for (const reminder of plan.schedule) {
-      if (gen !== generation) return false;
-      if (handled.has(reminder.doseId)) continue;
-      isComplete = (await attempt(() => notifier.schedule(reminder))) && isComplete;
-    }
-    // Handled while this run was scheduling: make sure none slipped in.
-    for (const doseId of handled) await attempt(() => notifier.cancel(reminderId(doseId)));
-    if (gen !== generation) return false;
-    await attempt(async () => {
-      const stale = staleDelivered(ours(await notifier.listDelivered()), doses, owner, now);
-      for (const identifier of stale) await attempt(() => notifier.dismiss(identifier));
+  }
+
+  function apply(doses: readonly DoseView[], owner: string, gen: number): Promise<boolean> {
+    return applyReminders({
+      notifier,
+      doses,
+      owner,
+      now: deps.now(),
+      isExact,
+      handled,
+      reminded,
+      onScheduled: (r) => reminded.add(remindedKey(r.doseId, r.dueAt)),
+      isCurrent: () => gen === generation,
     });
-    return isComplete;
   }
 
   async function runOnce(): Promise<void> {
@@ -152,7 +106,11 @@ export function createReminderController(deps: ReminderDeps): ReminderController
     if (gen !== generation) return;
     if (status === null) return patch({ lastSyncFailed: true });
     const isWanted = choice === true;
-    if (status !== state.status || isWanted !== state.isWanted) patch({ status, isWanted });
+    const exactAlarms = await readExactAlarms();
+    if (gen !== generation) return;
+    if (status !== state.status || isWanted !== state.isWanted || exactAlarms !== state.exactAlarms) {
+      patch({ status, isWanted, exactAlarms });
+    }
     // No bound account (signed out, or the session is still loading): only clear() removes.
     if (!owner) return;
     if (status !== 'on') {
@@ -194,6 +152,7 @@ export function createReminderController(deps: ReminderDeps): ReminderController
   async function stopAndRemoveAll(): Promise<void> {
     generation += 1;
     handled.clear();
+    reminded.clear();
     if (running) await attempt(() => running ?? Promise.resolve());
     await attempt(() => notifier.clearAll());
   }
@@ -254,6 +213,11 @@ export function createReminderController(deps: ReminderDeps): ReminderController
       patch({ status: 'off', isWanted: false });
       await attempt(() => deps.settings.write(false));
       await stopAndRemoveAll();
+    },
+    allowExactAlarms: async () => {
+      if (!isSupported) return;
+      await attempt(() => notifier.openExactAlarmSettings());
+      await sync();
     },
   };
 }

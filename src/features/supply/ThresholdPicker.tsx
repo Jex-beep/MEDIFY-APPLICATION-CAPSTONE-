@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -75,7 +75,7 @@ export function ThresholdPicker({ item, setThreshold, onSavedNotRefreshed }: Thr
         style={styles.select}
         pressedStyle={styles.pressed}>
         <AppText style={styles.value}>{current}</AppText>
-        <SymbolView
+        <AppIcon
           name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
           size={20}
           tintColor={palette.light.textMuted}

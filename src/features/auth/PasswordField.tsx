@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { TextField } from '@/components/ui/TextField';
 import { palette, touch } from '@/theme';
@@ -39,7 +39,7 @@ export function PasswordField({ isNew = false, label = 'Password', ...field }: P
           accessibilityLabel={isShown ? 'Hide password' : 'Show password'}
           onPress={() => setIsShown((shown) => !shown)}
           style={styles.toggle}>
-          <SymbolView
+          <AppIcon
             name={
               isShown
                 ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
@@ -47,7 +47,6 @@ export function PasswordField({ isNew = false, label = 'Password', ...field }: P
             }
             size={ICON_SIZE}
             tintColor={palette.light.textMuted}
-            fallback={null}
           />
         </PressableScale>
       }

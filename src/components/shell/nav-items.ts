@@ -1,12 +1,12 @@
 import type { Href } from 'expo-router';
-import type { SymbolViewProps } from 'expo-symbols';
+import type { AppIconName } from '@/components/ui/AppIcon';
 
 export interface NavItem {
   name: string;
   href: Href;
   label: string;
   /** SF Symbol on iOS, Material Symbol on Android and web. */
-  icon: SymbolViewProps['name'];
+  icon: AppIconName;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [

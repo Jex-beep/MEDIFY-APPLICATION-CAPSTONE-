@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
@@ -35,11 +35,10 @@ const AS_NEEDED = "You take this when needed, so Medify can't tell how long it w
 function AlertLine({ text }: { text: string }) {
   return (
     <View style={styles.alertLine}>
-      <SymbolView
+      <AppIcon
         name={{ ios: 'exclamationmark.circle', android: 'error', web: 'error' }}
         size={18}
         tintColor={palette.light.alertStrong}
-        fallback={null}
       />
       <AppText tone="alertStrong" variant="bodyStrong" style={styles.flex}>
         {text}

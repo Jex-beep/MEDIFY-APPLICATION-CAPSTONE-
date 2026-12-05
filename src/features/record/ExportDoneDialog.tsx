@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -61,11 +61,10 @@ export function ExportDoneDialog({ isVisible, title, periodLabel, uri, onClose, 
         consultation.
       </AppText>
       <View style={styles.file} accessible accessibilityLabel={`${title}, PDF, ${periodLabel}`}>
-        <SymbolView
+        <AppIcon
           name={{ ios: 'doc.text', android: 'description', web: 'description' }}
           size={ICON}
           tintColor={palette.light.textMuted}
-          fallback={null}
         />
         <View>
           <AppText variant="bodyStrong">{title} · PDF</AppText>

@@ -7,12 +7,14 @@ type MedifyLogoProps = {
   /** Tile size in px. The capsule and dot scale with it. */
   size?: number;
   hasWordmark?: boolean;
+  /** A lower text size cap for the wordmark (the header on a phone, it-19 review). */
+  wordmarkMaxScale?: number;
 };
 
 const BASE_SIZE = 36;
 
 /** Dark green tile with a capsule (coral top, white bottom) under a dot, plus the wordmark. */
-export function MedifyLogo({ size = BASE_SIZE, hasWordmark = true }: MedifyLogoProps) {
+export function MedifyLogo({ size = BASE_SIZE, hasWordmark = true, wordmarkMaxScale }: MedifyLogoProps) {
   const k = size / BASE_SIZE;
   const tile = { width: size, height: size, borderRadius: 10 * k };
   const dot = { width: 6 * k, height: 6 * k, borderRadius: 3 * k, marginBottom: 2 * k };
@@ -31,7 +33,7 @@ export function MedifyLogo({ size = BASE_SIZE, hasWordmark = true }: MedifyLogoP
         </View>
       </View>
       {hasWordmark && (
-        <AppText variant="title" tone="brandDark">
+        <AppText variant="title" tone="brandDark" maxScale={wordmarkMaxScale}>
           Medify
         </AppText>
       )}

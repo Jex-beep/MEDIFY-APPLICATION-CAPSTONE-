@@ -1,6 +1,12 @@
 import { VOICE_COPY } from './voice-copy';
 
 describe('voice copy (it-12)', () => {
+  it('names the voice help buttons (it-19 D5)', () => {
+    expect(VOICE_COPY.gotIt).toBe('Got it');
+    expect(VOICE_COPY.aboutVoice).toBe('About voice');
+    expect(VOICE_COPY.privacyThenPress).toBe('Press the microphone again to start listening.');
+  });
+
   it('lists two or more names in plain words', () => {
     expect(VOICE_COPY.ambiguous(['Amlodipine', 'Metformin'])).toBe(
       'That could be Amlodipine or Metformin. Tap the one you mean.',

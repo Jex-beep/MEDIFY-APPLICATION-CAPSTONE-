@@ -19,6 +19,8 @@ function fakeReminders(status: ReminderStatus, overrides: Partial<UseRemindersRe
     isBusy: false,
     lastSyncFailed: false,
     isWanted: false,
+    exactAlarms: 'unknown',
+    allowExactAlarms: jest.fn(async () => {}),
     turnOn: jest.fn(async () => 'on' as const),
     turnOff: jest.fn(async () => {}),
     ...overrides,
@@ -96,6 +98,27 @@ describe('ReminderSettingsCard (it-10 D6, D8)', () => {
     await render(<ReminderSettingsCard isActive={false} />);
     expect(switchRow()).toBeNull();
     expect(screen.getByText(REMINDER_COPY.inactiveBody)).toBeTruthy();
+  });
+
+  it('on but exact alarms not allowed: the sentence, the button and the Samsung battery hint', async () => {
+    mockReminders = fakeReminders('on', { exactAlarms: 'notAllowed' });
+    await render(<ReminderSettingsCard isActive />);
+    expect(screen.getByText(REMINDER_COPY.exactBody)).toBeTruthy();
+    expect(screen.getByText(REMINDER_COPY.batteryHint)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: REMINDER_COPY.exactAllow }));
+    expect(mockReminders.allowExactAlarms).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: REMINDER_COPY.openSettings })).toBeTruthy();
+  });
+
+  it.each<[ReminderStatus, UseRemindersResult['exactAlarms']]>([
+    ['on', 'allowed'],
+    ['on', 'unknown'],
+    ['off', 'notAllowed'],
+  ])('%s with exact alarms %s: no exact-alarm line', async (status, exactAlarms) => {
+    mockReminders = fakeReminders(status, { exactAlarms });
+    await render(<ReminderSettingsCard isActive />);
+    expect(screen.queryByText(REMINDER_COPY.exactBody)).toBeNull();
+    expect(screen.queryByText(REMINDER_COPY.batteryHint)).toBeNull();
   });
 
   it('shows nothing while the phone is still being checked', async () => {

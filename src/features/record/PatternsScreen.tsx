@@ -12,7 +12,6 @@ import { gridCells, mostUnconfirmedText } from '@/domain/record-patterns';
 import { nextWeek, previousWeek, shortRangeLabel, weekOf } from '@/domain/record-range';
 import { BackLink } from '@/features/companions/BackLink';
 import { TodayError, TodaySkeleton } from '@/features/today/TodayStatus';
-import { useLayout } from '@/hooks/use-layout';
 import { elevation, layout, palette, radii, spacing } from '@/theme';
 
 import { PeriodGrid } from './PeriodGrid';
@@ -29,7 +28,6 @@ function Patterns({ context, repo }: { context: RecordContext; repo: RecordRepos
   const [week, setWeek] = useState(thisWeek);
   const [choice, setChoice] = useState<TrendChoice>('months3');
   const [isPicking, setIsPicking] = useState(false);
-  const { width } = useLayout();
   const { grid, series, trend } = usePatterns(repo, week, choice, today);
   const choiceLabel = TREND_OPTIONS.find((o) => o.value === choice)?.label ?? '';
 
@@ -38,7 +36,7 @@ function Patterns({ context, repo }: { context: RecordContext; repo: RecordRepos
     if (grid.state.status !== 'ready') return <TodayError message={grid.state.message} onRetry={grid.reload} />;
     return (
       <>
-        <PeriodGrid cells={gridCells(grid.state.data.cells, week)} width={width} />
+        <PeriodGrid cells={gridCells(grid.state.data.cells, week)} />
         <AppText variant="bodyStrong">{mostUnconfirmedText(grid.state.data.cells)}</AppText>
       </>
     );

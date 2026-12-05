@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { NoticeBox } from '@/components/ui/NoticeBox';
@@ -28,11 +28,10 @@ export function NumberConfirmedScreen() {
       title="Number confirmed"
       icon={
         <View style={styles.badge} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <SymbolView
+          <AppIcon
             name={{ ios: 'checkmark', android: 'check', web: 'check' }}
             size={ICON}
             tintColor={palette.light.onPrimary}
-            fallback={null}
           />
         </View>
       }>

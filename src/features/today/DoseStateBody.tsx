@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -29,11 +29,10 @@ const ICON_SIZE = 18;
 function CheckLine({ text, tone }: { text: string; tone: ColorName }) {
   return (
     <View style={styles.iconLine}>
-      <SymbolView
+      <AppIcon
         name={{ ios: 'checkmark', android: 'check', web: 'check' }}
         size={ICON_SIZE}
         tintColor={palette.light[tone]}
-        fallback={null}
       />
       <AppText variant="bodyStrong" tone={tone}>
         {text}
@@ -86,11 +85,10 @@ function UndoButton({ dose, actions }: DoseStateBodyProps) {
       onPress={() => actions.onUndo(dose)}
       isBusy={actions.pendingId === dose.id}
       icon={
-        <SymbolView
+        <AppIcon
           name={{ ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' }}
           size={ICON_SIZE}
           tintColor={palette.light.onPrimary}
-          fallback={null}
         />
       }
     />

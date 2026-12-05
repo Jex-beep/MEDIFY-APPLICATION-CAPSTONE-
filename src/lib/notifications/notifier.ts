@@ -9,6 +9,13 @@ export interface DevicePermission {
   canAskAgain: boolean;
 }
 
+/** Android 12+ "Alarms & reminders" (it-19 D1). Without it, reminders may come late. */
+export interface ExactAlarmAccess {
+  isAllowed: boolean;
+  /** False when the app cannot send the person to the setting. */
+  canAsk: boolean;
+}
+
 export interface ReminderRequest {
   identifier: string;
   title: string;
@@ -35,6 +42,13 @@ export interface Notifier {
   getPermission(): Promise<DevicePermission>;
   /** Creates the Android channel first (the Android 13 prompt needs one), then asks. */
   requestPermission(): Promise<DevicePermission>;
+  /** Checks, without showing anything. Always allowed below Android 12, on iOS and on the web. */
+  getExactAlarms(): Promise<ExactAlarmAccess>;
+  /**
+   * Opens the system "Alarms & reminders" screen; resolves when the person comes back. If they
+   * take the access away there, Android restarts the app and this never resolves.
+   */
+  openExactAlarmSettings(): Promise<ExactAlarmAccess>;
   listScheduled(): Promise<DeviceNotification[]>;
   schedule(request: ReminderRequest): Promise<void>;
   cancel(identifier: string): Promise<void>;
@@ -48,12 +62,15 @@ export interface Notifier {
 }
 
 const DENIED: DevicePermission = { isGranted: false, canAskAgain: false };
+const NO_EXACT_LIMIT: ExactAlarmAccess = { isAllowed: true, canAsk: false };
 
 /** Web and mock mode: no reminders (it-10 D8). */
 export const UNSUPPORTED_NOTIFIER: Notifier = {
   isSupported: false,
   getPermission: async () => DENIED,
   requestPermission: async () => DENIED,
+  getExactAlarms: async () => NO_EXACT_LIMIT,
+  openExactAlarmSettings: async () => NO_EXACT_LIMIT,
   listScheduled: async () => [],
   schedule: async () => {},
   cancel: async () => {},

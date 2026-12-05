@@ -1,7 +1,7 @@
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { CountBadge } from '@/components/ui/CountBadge';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -9,7 +9,7 @@ import { palette, radii, spacing, touch } from '@/theme';
 
 type TabButtonProps = Omit<TabTriggerSlotProps, 'children'> & {
   label: string;
-  icon: SymbolViewProps['name'];
+  icon: AppIconName;
   isWide: boolean;
   /** Unread alerts plus requests (it-4 D14); 0 hides the badge. */
   badgeCount?: number;
@@ -18,7 +18,15 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'children'> & {
 };
 
 const ICON_SIZE = 24;
+/** Tab icons grow with the labels, which stop at 1.2 times (it-19 D8), so five tabs fit at 360 dp. */
+const ICON_MAX = Math.round(ICON_SIZE * 1.2);
 const MOBILE_HEIGHT = 56;
+/**
+ * Below this window width the five labels only fit at 14 pt, so they stay at the default size
+ * whatever the text size (it-19 review); a label is never cut off.
+ */
+export const TAB_LABEL_FULL_SCALE_FROM = 412;
+const IS_NATIVE = Platform.OS !== 'web';
 const INDICATOR = 3;
 
 /**
@@ -34,6 +42,7 @@ export function TabButton({
   isFocused = false,
   ...rest
 }: TabButtonProps) {
+  const { width } = useWindowDimensions();
   const hasBadge = badgeCount > 0;
   const badge = hasBadge ? <CountBadge count={badgeCount} size="sm" /> : null;
   const a11y = {
@@ -64,15 +73,22 @@ export function TabButton({
     <PressableScale {...rest} {...a11y} style={styles.mobile} pressedStyle={styles.mobilePressed}>
       <View style={[styles.indicator, isFocused && styles.indicatorActive]} />
       <View>
-        <SymbolView
+        <AppIcon
           name={icon}
           size={ICON_SIZE}
+          maxSize={ICON_MAX}
           tintColor={tint}
           fallback={<View style={styles.iconFallback} />}
         />
         {hasBadge && <View style={styles.mobileBadge}>{badge}</View>}
       </View>
-      <AppText variant="tabLabel" tone={isFocused ? 'primary' : 'textMuted'} numberOfLines={1}>
+      <AppText
+        variant="tabLabel"
+        tone={isFocused ? 'primary' : 'textMuted'}
+        maxScale={width < TAB_LABEL_FULL_SCALE_FROM ? 1 : undefined}
+        numberOfLines={1}
+        adjustsFontSizeToFit={IS_NATIVE}
+        minimumFontScale={IS_NATIVE ? 0.85 : undefined}>
         {label}
       </AppText>
     </PressableScale>

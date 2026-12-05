@@ -1,73 +1,10 @@
 import type { DoseView } from '@/data/types';
 import { at, dose, doseId, OTHER_OWNER, OWNER } from '@/domain/reminder-test-helpers';
 import { reminderId } from '@/domain/reminders';
-import { UNSUPPORTED_NOTIFIER, type DeviceNotification, type NotificationTap, type Notifier, type ReminderRequest } from '@/lib/notifications/notifier';
+import { UNSUPPORTED_NOTIFIER } from '@/lib/notifications/notifier';
 
 import { createReminderController } from './reminder-controller';
-
-const NOW = at(18);
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-function fakeNotifier(permission = { isGranted: true, canAskAgain: true }) {
-  const scheduled = new Map<string, ReminderRequest>();
-  const delivered = new Map<string, DeviceNotification>();
-  const state = { permission, afterRequest: permission };
-  const notifier: jest.Mocked<Notifier> = {
-    isSupported: true,
-    getPermission: jest.fn(async () => state.permission),
-    requestPermission: jest.fn(async () => {
-      state.permission = state.afterRequest;
-      return state.permission;
-    }),
-    listScheduled: jest.fn(async () => [...scheduled.values()].map((r) => ({ identifier: r.identifier, data: r.data }))),
-    schedule: jest.fn(async (request: ReminderRequest) => {
-      scheduled.set(request.identifier, request);
-    }),
-    cancel: jest.fn(async (identifier: string) => {
-      scheduled.delete(identifier);
-    }),
-    listDelivered: jest.fn(async () => [...delivered.values()]),
-    dismiss: jest.fn(async (identifier: string) => {
-      delivered.delete(identifier);
-    }),
-    clearAll: jest.fn(async () => {
-      scheduled.clear();
-      delivered.clear();
-    }),
-    onTap: jest.fn((_listener: (tap: NotificationTap) => void) => () => {}),
-  };
-  return { notifier, scheduled, delivered, state };
-}
-
-function setup(options: { doses?: DoseView[]; setting?: boolean | null; permission?: { isGranted: boolean; canAskAgain: boolean } } = {}) {
-  const device = fakeNotifier(options.permission);
-  const source = { doses: options.doses ?? [dose({ n: 1 }), dose({ n: 2, scheduledAt: at(21) })] };
-  const stored = { value: options.setting === undefined ? true : options.setting };
-  const listBetween = jest.fn(async (_from: Date, _to: Date) => source.doses);
-  const settings = {
-    read: jest.fn(async () => stored.value),
-    write: jest.fn(async (isEnabled: boolean) => {
-      stored.value = isEnabled;
-    }),
-  };
-  const controller = createReminderController({
-    notifier: device.notifier,
-    doses: { listBetween },
-    settings,
-    now: () => NOW,
-  });
-  const ids = () => [...device.scheduled.keys()].sort();
-  return { ...device, controller, source, stored, listBetween, settings, ids };
-}
+import { deferred, NOW, setup } from './reminder-controller-test-helpers';
 
 const ID1 = reminderId(doseId(1));
 const ID2 = reminderId(doseId(2));
@@ -79,7 +16,7 @@ describe('reminder controller: scheduling (it-10 D5)', () => {
     expect(t.ids()).toEqual([ID1, ID2]);
     expect(t.scheduled.get(ID1)).toMatchObject({ fireAt: at(20), title: expect.stringContaining('Metformin') });
     expect(t.listBetween).toHaveBeenCalledWith(at(18, 0, -1), at(18, 0, 2));
-    expect(t.controller.getState()).toEqual({ status: 'on', isBusy: false, lastSyncFailed: false, isWanted: true });
+    expect(t.controller.getState()).toEqual({ status: 'on', isBusy: false, lastSyncFailed: false, isWanted: true, exactAlarms: 'allowed' });
   });
 
   it('does nothing before an account is bound', async () => {
@@ -147,38 +84,6 @@ describe('reminder controller: scheduling (it-10 D5)', () => {
     gate.resolve(t.source.doses);
     await Promise.all([first, last]);
     expect(t.listBetween).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('reminder controller: a dose that was just confirmed or skipped (FR-29)', () => {
-  it('cancels and dismisses that reminder at once', async () => {
-    const t = setup();
-    await t.controller.bind(OWNER);
-    t.delivered.set(ID1, { identifier: ID1, data: {} });
-    await t.controller.doseHandled(doseId(1));
-    expect(t.ids()).toEqual([ID2]);
-    expect(t.delivered.has(ID1)).toBe(false);
-  });
-
-  it('is never re-added by a sync that read the doses before the confirmation', async () => {
-    const t = setup();
-    const gate = deferred<DoseView[]>();
-    t.listBetween.mockReturnValueOnce(gate.promise);
-    const binding = t.controller.bind(OWNER);
-    await t.controller.doseHandled(doseId(1));
-    // The read still says "not yet open"; the follow-up read fails, so nothing corrects it later.
-    t.listBetween.mockRejectedValue(new Error('offline'));
-    gate.resolve([dose({ n: 1 }), dose({ n: 2, scheduledAt: at(21) })]);
-    await binding;
-    await t.controller.sync();
-    expect(t.ids()).toEqual([ID2]);
-  });
-
-  it('survives a failing cancel', async () => {
-    const t = setup();
-    await t.controller.bind(OWNER);
-    t.notifier.cancel.mockRejectedValueOnce(new Error('bridge'));
-    await expect(t.controller.doseHandled(doseId(1))).resolves.toBeUndefined();
   });
 });
 
@@ -331,8 +236,9 @@ describe('reminder controller: unsupported (web, mock mode)', () => {
     await controller.doseHandled(doseId(1));
     await controller.turnOff();
     await controller.clear();
+    await controller.allowExactAlarms();
     expect(await controller.turnOn()).toBe('unsupported');
-    expect(controller.getState()).toEqual({ status: 'unsupported', isBusy: false, lastSyncFailed: false, isWanted: false });
+    expect(controller.getState()).toEqual({ status: 'unsupported', isBusy: false, lastSyncFailed: false, isWanted: false, exactAlarms: 'unknown' });
     expect(listBetween).not.toHaveBeenCalled();
   });
 });

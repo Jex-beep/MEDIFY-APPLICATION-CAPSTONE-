@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
-import { fontFamilies, palette, radii, spacing, touch, typography } from '@/theme';
+import { fontFamilies, maxMultiplier, palette, radii, scaledType, spacing, touch, useTextScale } from '@/theme';
 
 export const OTP_LENGTH = 6;
 
@@ -24,6 +24,7 @@ export function sanitizeOtp(text: string): string {
 export function OtpInput({ value, onChange, error }: OtpInputProps) {
   const input = useRef<TextInputInstance>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const { size } = useTextScale();
   const boxes = Array.from({ length: OTP_LENGTH }, (_, i) => value[i] ?? '');
   const activeIndex = Math.min(value.length, OTP_LENGTH - 1);
   return (
@@ -60,7 +61,8 @@ export function OtpInput({ value, onChange, error }: OtpInputProps) {
           accessibilityLabel={error ? `6-digit code. ${error}` : '6-digit code'}
           aria-invalid={Boolean(error)}
           caretHidden
-          style={styles.overlay}
+          maxFontSizeMultiplier={maxMultiplier('body', size)}
+          style={[styles.overlay, { fontSize: scaledType('body', size).fontSize }]}
         />
       </View>
       {error && (
@@ -104,6 +106,5 @@ const styles = StyleSheet.create({
     opacity: 0.02,
     color: c.text,
     fontFamily: fontFamilies.regular,
-    fontSize: typography.body.fontSize,
   },
 });

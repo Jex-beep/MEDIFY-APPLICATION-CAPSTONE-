@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import type { Ref } from 'react';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 
 import { palette, radii, spacing, touch } from '@/theme';
 
+import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 
@@ -41,11 +41,11 @@ export function CheckboxRow({
         pressedStyle={styles.pressed}>
         <View style={[styles.box, isChecked && styles.boxChecked, error ? styles.boxError : null]}>
           {isChecked && (
-            <SymbolView
+            <AppIcon
               name={{ ios: 'checkmark', android: 'check', web: 'check' }}
               size={ICON_SIZE}
+              maxSize={BOX - 4}
               tintColor={palette.light.onPrimary}
-              fallback={null}
             />
           )}
         </View>

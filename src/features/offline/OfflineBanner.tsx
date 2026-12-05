@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { OFFLINE_COPY, savedAtLine, waitingLine } from '@/domain/offline-copy';
@@ -27,11 +27,10 @@ export function OfflineBanner() {
       <View style={styles.text} accessible role="status" accessibilityLiveRegion="polite">
         {isOffline && (
           <View style={styles.titleLine}>
-            <SymbolView
+            <AppIcon
               name={{ ios: 'icloud.slash', android: 'cloud_off', web: 'cloud_off' }}
               size={ICON_SIZE}
               tintColor={palette.light.lateStrong}
-              fallback={null}
             />
             <AppText variant="bodyStrong" tone="lateStrong">
               {OFFLINE_COPY.offlineTitle}
